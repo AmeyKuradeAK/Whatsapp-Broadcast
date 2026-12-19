@@ -15,6 +15,7 @@ from mongomock_motor import AsyncMongoMockClient
 
 from app.config import settings
 from app.services.database import Database
+from tests.fake_meta import FakeMeta
 
 
 @pytest_asyncio.fixture(autouse=True)
@@ -27,3 +28,17 @@ async def mongo():
     await Database().ensure_indexes()
     yield Database._db
     Database._client, Database._db = saved
+
+
+@pytest_asyncio.fixture
+async def fake_meta(monkeypatch):
+    """A fake Meta Graph API; settings.WHATSAPP_API_BASE_URL points at it."""
+    server = FakeMeta(
+        phone_number_id=settings.WHATSAPP_PHONE_NUMBER_ID,
+        waba_id=settings.WHATSAPP_BUSINESS_ACCOUNT_ID,
+        app_id=settings.WHATSAPP_APP_ID or "555000111",
+    )
+    base_url = await server.start()
+    monkeypatch.setattr(settings, "WHATSAPP_API_BASE_URL", base_url)
+    yield server
+    await server.stop()
