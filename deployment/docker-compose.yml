@@ -1,47 +1,80 @@
 version: '3.8'
 
+# Shared by the API and the campaign worker so both run the same configuration.
+x-app-environment: &app-environment
+  WHATSAPP_API_TOKEN: ${WHATSAPP_API_TOKEN}
+  WHATSAPP_PHONE_NUMBER_ID: ${WHATSAPP_PHONE_NUMBER_ID}
+  WHATSAPP_BUSINESS_ACCOUNT_ID: ${WHATSAPP_BUSINESS_ACCOUNT_ID}
+  WHATSAPP_APP_ID: ${WHATSAPP_APP_ID:-}
+  WHATSAPP_APP_SECRET: ${WHATSAPP_APP_SECRET:-}
+  WEBHOOK_VERIFY_TOKEN: ${WEBHOOK_VERIFY_TOKEN}
+  WHATSAPP_API_VERSION: ${WHATSAPP_API_VERSION:-v26.0}
+  WHATSAPP_API_BASE_URL: ${WHATSAPP_API_BASE_URL:-https://graph.facebook.com}
+  # Include the credentials, e.g. mongodb://user:password@mongodb:27017/?authSource=admin
+  MONGODB_URL: ${MONGODB_URL:?Set MONGODB_URL with credentials, e.g. mongodb://user:password@mongodb:27017/?authSource=admin}
+  MONGODB_DB_NAME: ${MONGODB_DB_NAME:-whatsapp_bot}
+  ENVIRONMENT: ${ENVIRONMENT:-production}
+  LOG_LEVEL: ${LOG_LEVEL:-INFO}
+  ALLOW_UNSIGNED_WEBHOOKS: ${ALLOW_UNSIGNED_WEBHOOKS:-false}
+  ADMIN_API_KEY: ${ADMIN_API_KEY:-}
+  ADMIN_ALLOWED_ORIGINS: ${ADMIN_ALLOWED_ORIGINS:-}
+  OUTBOUND_ENABLED: ${OUTBOUND_ENABLED:-false}
+  TEST_SEND_ALLOWLIST: ${TEST_SEND_ALLOWLIST:-}
+  DEFAULT_COUNTRY_CODE: ${DEFAULT_COUNTRY_CODE:-}
+  ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
+
 services:
   whatsapp-bot:
     build:
       context: ..
       dockerfile: deployment/Dockerfile
+    image: whatsapp-bot:latest
     container_name: whatsapp-bot
     ports:
       - "8000:8000"
-    environment:
-      - WHATSAPP_API_TOKEN=${WHATSAPP_API_TOKEN}
-      - WHATSAPP_PHONE_NUMBER_ID=${WHATSAPP_PHONE_NUMBER_ID}
-      - WHATSAPP_BUSINESS_ACCOUNT_ID=${WHATSAPP_BUSINESS_ACCOUNT_ID}
-      - WHATSAPP_APP_SECRET=${WHATSAPP_APP_SECRET}
-      - WEBHOOK_VERIFY_TOKEN=${WEBHOOK_VERIFY_TOKEN}
-      - WHATSAPP_API_VERSION=${WHATSAPP_API_VERSION:-v26.0}
-      - WHATSAPP_API_BASE_URL=${WHATSAPP_API_BASE_URL:-https://graph.facebook.com}
-      - MONGODB_URL=mongodb://mongodb:27017
-      - MONGODB_DB_NAME=${MONGODB_DB_NAME:-whatsapp_bot}
-      - ENVIRONMENT=${ENVIRONMENT:-production}
-      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+    environment: *app-environment
     depends_on:
-      - mongodb
+      mongodb:
+        condition: service_healthy
     restart: unless-stopped
     networks:
       - whatsapp-network
     volumes:
       - app-logs:/app/logs
 
+  campaign-worker:
+    build:
+      context: ..
+      dockerfile: deployment/Dockerfile
+    image: whatsapp-bot:latest
+    container_name: whatsapp-campaign-worker
+    command: ["python", "-m", "app.workers.campaign_worker"]
+    environment: *app-environment
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - whatsapp-network
+    # The image healthcheck probes the web port, which the worker does not serve.
+    healthcheck:
+      disable: true
+
   mongodb:
     image: mongo:7.0
     container_name: whatsapp-mongodb
-    ports:
-      - "27017:27017"
+    # No host port: only containers on whatsapp-network can reach the database.
     environment:
-      - MONGO_INITDB_DATABASE=${MONGODB_DB_NAME:-whatsapp_bot}
+      MONGO_INITDB_DATABASE: ${MONGODB_DB_NAME:-whatsapp_bot}
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USERNAME:?Set MONGO_ROOT_USERNAME}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?Set MONGO_ROOT_PASSWORD}
     volumes:
       - mongodb-data:/data/db
     restart: unless-stopped
     networks:
       - whatsapp-network
     healthcheck:
-      test: echo 'db.runCommand("ping").ok' | mongosh localhost:27017/test --quiet
+      test: ["CMD-SHELL", "mongosh --quiet -u \"$$MONGO_INITDB_ROOT_USERNAME\" -p \"$$MONGO_INITDB_ROOT_PASSWORD\" --authenticationDatabase admin --eval \"db.adminCommand('ping').ok\" | grep -q 1"]
       interval: 10s
       timeout: 5s
       retries: 5
