@@ -42,6 +42,8 @@ class MessageHandler:
             message: Message object from webhook
             value: Value object containing metadata
         """
+        claimed = False
+        message_id = message.get("id")
         try:
             message_type = message.get("type")
             from_number = message.get("from")
@@ -55,6 +57,7 @@ class MessageHandler:
             if not await self.db.claim_message(message_id):
                 logger.info(f"Ignoring duplicate message: {message_id}")
                 return
+            claimed = True
             
             logger.info(f"Processing {message_type} message from {from_number}")
             
@@ -89,9 +92,14 @@ class MessageHandler:
                 await self.handle_interactive_message(message, from_number)
             else:
                 logger.warning(f"Unsupported message type: {message_type}")
-            
+
+            await self.db.complete_message(message_id)
+
         except Exception as e:
             logger.error(f"Error processing message: {e}", exc_info=True)
+            if claimed:
+                await self.db.release_message(message_id)
+            raise
     
     async def handle_text_message(self, message: Dict, from_number: str):
         """
