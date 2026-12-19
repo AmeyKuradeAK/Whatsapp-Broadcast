@@ -1,0 +1,27 @@
+{
+  "id": "FEAT-001",
+  "type": "chore",
+  "description": "Foundation 1 of 3, serial, worktree whatsapp-outbound, runs first. Environment, dependencies, config and test infrastructure. plan.md item 1. Fixes audit #17, #19, config part of #10, and the environment-dependent tests.",
+  "status": "completed",
+  "steps": [
+    "Create the shared venv with `python -m venv c:\\Dev-Drive\\Whatsapp-Broadcast-\\.worktrees\\venv` (skip if present).",
+    "Rewrite requirements.txt (runtime only, upgraded pins, add tzdata, remove the duplicate httpx) and create requirements-dev.txt (pytest, pytest-asyncio, pytest-cov, mongomock-motor, black, flake8, mypy, pip-audit). Install both. Run `python -m pip_audit -r requirements.txt`, bump what it flags, rerun. Record leftovers with reasons in findings.",
+    "Add pytest.ini with testpaths = tests and asyncio_mode = strict.",
+    "app/config.py: switch to model_config = SettingsConfigDict(env_file='.env', case_sensitive=True, extra='ignore'); give WHATSAPP_API_TOKEN, WHATSAPP_PHONE_NUMBER_ID, WHATSAPP_BUSINESS_ACCOUNT_ID, WEBHOOK_VERIFY_TOKEN an empty default; extend validate_whatsapp_configuration to require all four; remove MAX_MESSAGE_LENGTH, RATE_LIMIT_MESSAGES, SESSION_TIMEOUT.",
+    "app/config.py: add WHATSAPP_APP_ID, ALLOW_UNSIGNED_WEBHOOKS=false, ADMIN_API_KEY, ADMIN_ALLOWED_ORIGINS, TEST_SEND_ALLOWLIST, OUTBOUND_ENABLED=false, DEFAULT_COUNTRY_CODE, DEFAULT_TEMPLATE_LANGUAGE=en_US, SEND_RATE_PER_SECOND=5, PER_RECIPIENT_MIN_INTERVAL_SECONDS=6, DAILY_LIMIT_FALLBACK=250, DAILY_LIMIT_SAFETY_MARGIN=0.8, SEND_WINDOW_START_HOUR=9, SEND_WINDOW_END_HOUR=21, SEND_WINDOW_TIMEZONE=Asia/Kolkata, BLOCK_MARKETING_TO_US_NUMBERS=true, SENDING_LEASE_SECONDS=120, WORKER_POLL_INTERVAL_SECONDS=2, UNKNOWN_RECONCILE_MINUTES=60, ALERT_WEBHOOK_URL, WEBHOOK_EVENT_RETENTION_DAYS=30, INBOUND_MESSAGE_RETENTION_DAYS=90, EVENT_LEASE_SECONDS=120, EVENT_MAX_ATTEMPTS=8, EVENT_RETRY_INTERVAL_SECONDS=30, OPT_OUT_KEYWORDS, MONGO_ROOT_USERNAME, MONGO_ROOT_PASSWORD.",
+    "Extend .env.example with every new variable and a one-line comment each. Values empty or safe defaults only.",
+    "tests/conftest.py: os.environ.setdefault for the four fake credentials before any app import. tests/test_config.py: startup validation fails on missing values, defaults, kill switch defaults to false.",
+    "Commit on branch whatsapp-outbound: 'chore: upgrade dependencies, split dev requirements, extend config'."
+  ],
+  "acceptance_criteria": [
+    "Full suite passes with no WHATSAPP_* variables set in the shell",
+    "pip_audit reports no known vulnerabilities for requirements.txt, or each leftover is recorded with a reason",
+    ".env.example lists every setting added to Settings"
+  ],
+  "verification": [
+    "c:\\Dev-Drive\\Whatsapp-Broadcast-\\.worktrees\\venv\\Scripts\\python.exe -m pytest -q (from the worktree root) passes",
+    "c:\\Dev-Drive\\Whatsapp-Broadcast-\\.worktrees\\venv\\Scripts\\python.exe -m pip_audit -r requirements.txt"
+  ],
+  "blocked_reason": null,
+  "findings": "Shared venv created at c:\\Dev-Drive\\Whatsapp-Broadcast-\\.worktrees\\venv (Python 3.15.2). requirements.txt pins: fastapi 0.168.3, uvicorn[standard] 0.58.0, pydantic 2.14.4, pydantic-settings 2.16.4, aiohttp 3.14.5, httpx 0.29.0, motor 3.7.1, pymongo 4.20.3, python-dotenv 1.2.2 (bumped from 1.0.0 because pydantic-settings 2.16.4 needs >=1.2.2), python-multipart 0.0.37, tzdata (unpinned). requirements-dev.txt starts with '-r requirements.txt' and has pytest 9.2.0, pytest-asyncio 1.5.0, pytest-cov 7.1.0, mongomock-motor 0.0.36, and unpinned black, flake8, mypy, pip-audit. pip_audit -r requirements.txt: No known vulnerabilities found, no leftovers. Suite: 35 passed (25 old + 10 new) with no WHATSAPP_* vars in the shell. Config: Settings uses model_config (SettingsConfigDict, extra=ignore); the four credentials default to '' and validate_whatsapp_configuration() requires all four plus API version and base URL. List-like settings (ADMIN_ALLOWED_ORIGINS, TEST_SEND_ALLOWLIST, OPT_OUT_KEYWORDS) are comma-separated strings, so consumers must split them. DEFAULT_COUNTRY_CODE is digits without '+'. OPT_OUT_KEYWORDS default 'stop,unsubscribe,cancel,end,quit,optout'. ADMIN_API_KEY, ALERT_WEBHOOK_URL, MONGO_ROOT_* default to ''. tests/test_config.py includes a test that every Settings field appears in .env.example, so later FEATs adding settings must update .env.example. tests/conftest.py currently only sets the four fake env defaults; FEAT-002 and FEAT-003 extend it. The venv install must not run two pip installs concurrently (a WinError 32 file lock occurred once)."
+}

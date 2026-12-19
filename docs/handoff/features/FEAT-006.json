@@ -1,0 +1,25 @@
+{
+  "id": "FEAT-006",
+  "type": "feat",
+  "description": "Track C. Runs in parallel with FEAT-004, FEAT-005, FEAT-007 (disjoint files). Own worktree c:\\Dev-Drive\\Whatsapp-Broadcast-\\.worktrees\\whatsapp-outbound-send on branch whatsapp-outbound-send, forked from the FEAT-003 head. Send service, rate limiting, campaign worker, account events, plan.md item 6 (Phases 4 and 5). It reads contacts and templates only through the Mongo field contract in plan.md section 5. Fixes audit #1 (persist outbound), #5 (send gate), #16. Owns: app/services/outbound.py, rate_limiter.py, campaigns.py, account_events.py, app/workers/, tests/test_outbound_payload.py, test_outbound_send.py, test_rate_limiter.py, test_campaigns.py, test_campaign_worker.py, test_account_events.py. Edit nothing else.",
+  "status": "pending",
+  "steps": [
+    "Create the worktree: git -C c:\\Dev-Drive\\Whatsapp-Broadcast- worktree add c:\\Dev-Drive\\Whatsapp-Broadcast-\\.worktrees\\whatsapp-outbound-send -b whatsapp-outbound-send whatsapp-outbound",
+    "app/services/outbound.py: build_template_payload (positional and named parameters, image header, URL button suffix parameters, biz_opaque_callback_data '<campaign_id>:<recipient_id>'); check_eligibility (opted in for the template category, not suppressed or opted out, marketing_blocked_until passed, template APPROVED and not paused, language present, parameter count matches, valid E.164, no marketing to +1 when BLOCK_MARKETING_TO_US_NUMBERS); send_template_message (persist the 'sending' outbound doc before the call, wamid and message_status after, classify errors with classify_meta_error, suppress on 131050 and repeated 131026, set_marketing_block for 24h on 131049, open the circuit and alert on 131048, 131042, 190, 368, no blind retry on 5xx or timeout).",
+    "app/services/rate_limiter.py: global token bucket, per-recipient 6 s pacing, daily unique-recipient budget (account_state.messaging_limit else DAILY_LIMIT_FALLBACK, times DAILY_LIMIT_SAFETY_MARGIN, moving 24 h across campaigns), 4^X backoff with jitter, send window with timezone and per-contact override. Take an injectable clock.",
+    "app/services/campaigns.py: create, enqueue_audience (idempotent), dry_run (never calls Meta), start, pause, cancel, claim_next_recipient (atomic find_one_and_update honoring next_attempt_at, lease_until, claim_token), mark_send_started, recover_stale_leases (no send_started_at -> back to queued; send_started_at set -> unknown, never auto-resent), reconcile_unknown.",
+    "app/services/account_events.py (overwrite the stub, keep handle_account_event(field, value)): store quality and limit or tier changes, open and close the circuit, alert. app/workers/__init__.py and campaign_worker.py: Mongo lease lock so one worker is active, OUTBOUND_ENABLED kill switch, circuit check, graceful stop, main() and a __main__ guard.",
+    "Tests: payload builder against Meta's documented positional and named examples; eligibility blocks a contact without opt-in for the template category; rate limiter and daily budget with an injected clock; worker idempotency (two workers racing on one recipient send once; crash before send_started_at re-queues and sends once; crash after the HTTP call and before the wamid write ends in unknown with exactly one request seen by fake_meta and a later status event resolves it; no recipient lost); throttle, 131049, 131050, 5xx and timeout paths against fake_meta; circuit breaker; kill switch.",
+    "Commit on branch whatsapp-outbound-send. Do not push."
+  ],
+  "acceptance_criteria": [
+    "A send to a contact without opt-in for the template category is blocked with a skip reason",
+    "Worker idempotency tests pass: no double send, no lost recipient after a simulated crash",
+    "Rate limiter and daily budget tests pass with an injected clock"
+  ],
+  "verification": [
+    "c:\\Dev-Drive\\Whatsapp-Broadcast-\\.worktrees\\venv\\Scripts\\python.exe -m pytest -q (from the whatsapp-outbound-send worktree root) passes"
+  ],
+  "blocked_reason": null,
+  "findings": ""
+}

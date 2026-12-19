@@ -1,0 +1,23 @@
+{
+  "id": "FEAT-008",
+  "type": "feat",
+  "description": "Admin REST API, CLI and docs. Serial, worktree whatsapp-outbound, starts only after the integrate step has merged the four track branches. plan.md item 9 (Phase 8, Phase 9 docs, audit #25). Depends on FEAT-004 to FEAT-007 being merged.",
+  "status": "pending",
+  "steps": [
+    "Read the merged code first (templates.py, preflight.py, campaigns.py, contacts.py, reporting.py, outbound.py, events.py) and call their real signatures.",
+    "app/routers/admin.py: X-API-Key dependency (constant-time compare, 503 when ADMIN_API_KEY is unset). Endpoints: list, sync and create templates; import contacts CSV; create campaign; dry-run; start; pause; cancel; report; single test send to an allowlisted number. Mount under /admin in app/main.py.",
+    "app/cli.py (python -m app.cli): preflight [--json]; templates sync, list, create --file, upload-header; send-test --to --template --language --param (refuses numbers outside TEST_SEND_ALLOWLIST and refuses when OUTBOUND_ENABLED is false); contacts import --file; campaign create, dry-run, start, pause, cancel, report; worker. It must run with no credentials set so preflight can report them as FAIL.",
+    "README rewrite for outbound: every env var, the Meta-side setup the user still has to provide, the chosen options for the open points (plan.md section 1), the preflight and first-test-send commands, rollout order, operational limits from audit section 4. Update docs/meta-whatsapp-api-research.md with the new sources and CONTRIBUTING.md setup and test commands. Confirm .env.example lists every variable the code reads.",
+    "Tests: tests/test_admin_api.py (401 without key, 503 when unset, dry-run never reaches fake_meta, CSV rejection); tests/test_cli.py (subprocess `python -m app.cli preflight` against fake_meta: exit 0 on green, non-zero on a broken token; send-test against fake_meta; allowlist and kill-switch refusals).",
+    "Commit: 'feat: admin API, CLI, docs'."
+  ],
+  "acceptance_criteria": [
+    "python -m app.cli preflight works against the fake Meta server in tests",
+    "Every environment variable read by the code appears in .env.example and README"
+  ],
+  "verification": [
+    "c:\\Dev-Drive\\Whatsapp-Broadcast-\\.worktrees\\venv\\Scripts\\python.exe -m pytest -q (from the whatsapp-outbound worktree root) passes"
+  ],
+  "blocked_reason": null,
+  "findings": ""
+}

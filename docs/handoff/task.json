@@ -1,0 +1,7 @@
+{
+  "task_id": "task-whatsapp-outbound",
+  "task_description": "Implement WhatsApp outbound (business-initiated, template-based) messaging on the existing FastAPI + aiohttp + MongoDB Cloud API bot: opt-in enforcement, template management, send service, Mongo-backed campaign worker with rate limits, status tracking, reply handover into the Hi menu flow, admin REST + CLI including a preflight CLI, hardening for audit findings #1 to #25, tests, docs. Detailed plan: c:\\Dev-Drive\\Whatsapp-Broadcast-\\.worktrees\\whatsapp-outbound-gates\\plan.md",
+  "status": "pending",
+  "feature_order": ["FEAT-001", "FEAT-002", "FEAT-003", "FEAT-004", "FEAT-005", "FEAT-006", "FEAT-007", "FEAT-008"],
+  "blocked_reason": null
+}
