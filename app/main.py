@@ -12,7 +12,7 @@ from fastapi.responses import JSONResponse
 import uvicorn
 
 from app.config import settings
-from app.routers import webhook
+from app.routers import admin, webhook
 from app.services import events
 from app.utils.logger import setup_logging
 from app.services.database import Database
@@ -92,6 +92,7 @@ def create_app() -> FastAPI:
         )
 
     application.include_router(webhook.router, prefix="/webhook", tags=["webhook"])
+    application.include_router(admin.router, prefix="/admin", tags=["admin"])
 
     @application.get("/")
     async def root():

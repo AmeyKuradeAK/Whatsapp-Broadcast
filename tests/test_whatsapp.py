@@ -126,6 +126,8 @@ def alerts(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_token_is_read_on_every_request(fake_meta, monkeypatch):
+    # Set the first token explicitly: a shell may already export WHATSAPP_API_TOKEN.
+    monkeypatch.setattr(settings, "WHATSAPP_API_TOKEN", "test-token")
     service = WhatsAppService()
     try:
         await service.send_text_message("15551230000", "one")
