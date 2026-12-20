@@ -417,6 +417,18 @@ async def _persist_sending(
     )
 
 
+async def _touch_contact(
+    contact: Dict, now: datetime, extra: Optional[Dict] = None
+) -> None:
+    """Stamp ``last_outbound_at`` (used for per-recipient pacing) on the contact."""
+    if contact.get("_id") is None:
+        return
+    fields = {"last_outbound_at": now, "updated_at": now, **(extra or {})}
+    await Database.collection(COL_CONTACTS).update_one(
+        {"_id": contact["_id"]}, {"$set": fields}
+    )
+
+
 async def _record_accepted(
     client_ref: str,
     wamid: str,
@@ -443,11 +455,7 @@ async def _record_accepted(
             }},
         },
     )
-    if contact.get("_id") is not None:
-        await Database.collection(COL_CONTACTS).update_one(
-            {"_id": contact["_id"]},
-            {"$set": {"last_campaign_wamid": wamid, "updated_at": now}},
-        )
+    await _touch_contact(contact, now, {"last_campaign_wamid": wamid})
 
 
 async def _record_not_sent(
@@ -566,6 +574,8 @@ async def _handle_api_error(
         )
     # An unknown outcome may have produced a message, so it keeps counting.
     counts = outcome.result == UNKNOWN
+    if counts:
+        await _touch_contact(contact, now)
     await _record_not_sent(client_ref, send_state, error, now, counts, final=final)
     return outcome
 
@@ -631,10 +641,6 @@ async def send_template_message(
     if before_send is not None and not await before_send():
         await _record_not_sent(client_ref, "aborted", None, now, counts=False)
         return SendOutcome(ABORTED, reason="lease_lost")
-    if contact.get("_id") is not None:
-        await Database.collection(COL_CONTACTS).update_one(
-            {"_id": contact["_id"]}, {"$set": {"last_outbound_at": now}}
-        )
 
     service = whatsapp or WhatsAppService()
     owned = whatsapp is None
@@ -656,6 +662,7 @@ async def send_template_message(
             logger.error("Template send outcome unknown: %s", type(exc).__name__)
             error = {"code": None, "title": type(exc).__name__,
                      "details": "no response", "kind": "SEND_UNKNOWN"}
+            await _touch_contact(contact, now)
             await _record_not_sent(client_ref, "unknown", error, now, counts=True)
             return SendOutcome(UNKNOWN, error=error, reason="no_response")
     finally:
@@ -668,6 +675,7 @@ async def send_template_message(
         error = {"code": None, "title": "missing_wamid",
                  "details": "accepted response without a message id",
                  "kind": "SEND_UNKNOWN"}
+        await _touch_contact(contact, now)
         await _record_not_sent(client_ref, "unknown", error, now, counts=True)
         return SendOutcome(UNKNOWN, error=error, reason="missing_wamid")
     message_status = messages[0].get("message_status")

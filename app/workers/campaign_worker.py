@@ -183,6 +183,7 @@ class CampaignWorker:
         await self._maintenance(now)
         recipient = await campaigns.claim_next_recipient(now)
         if recipient is None:
+            await campaigns.finalize_campaigns()
             return IDLE
         await self._process(recipient, now)
         return PROCESSED
