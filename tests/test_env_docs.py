@@ -22,6 +22,16 @@ def test_every_setting_is_in_the_readme():
     assert missing == []
 
 
+def test_every_setting_reaches_the_containers():
+    """The image holds no .env, so compose must pass every setting the code reads."""
+    compose = (ROOT / "deployment" / "docker-compose.yml").read_text(encoding="utf-8")
+    passed = set(re.findall(r"^\s+([A-Z][A-Z0-9_]*):", compose, re.MULTILINE))
+    # APP_HOST/APP_PORT: uvicorn is started by the Dockerfile CMD.
+    # MONGO_ROOT_*: only the mongodb service reads them (inside MONGODB_URL for the app).
+    not_for_app = {"APP_HOST", "APP_PORT", "MONGO_ROOT_USERNAME", "MONGO_ROOT_PASSWORD"}
+    assert sorted(set(Settings.model_fields) - passed - not_for_app) == []
+
+
 def test_env_example_holds_no_secret_values():
     text = (ROOT / ".env.example").read_text(encoding="utf-8")
     for name in (

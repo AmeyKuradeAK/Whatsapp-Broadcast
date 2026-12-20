@@ -26,6 +26,7 @@ from app.models.schemas import (
 from app.models.states import MSG_FAILED, next_message_status
 from app.utils.clock import utcnow
 from app.utils.logger import logger
+from app.utils.privacy import mask_phone
 
 _PARTIAL_STRING = lambda field: {field: {"$type": "string"}}  # noqa: E731
 
@@ -50,6 +51,19 @@ class Database:
             cls()
         return cls._db[name]
 
+    @staticmethod
+    async def _drop_legacy_message_id_index(messages) -> None:
+        """
+        Databases created before outbound messaging hold a plain unique index
+        ``message_id_1``. MongoDB refuses to create the same index with a
+        partial filter (IndexOptionsConflict), so drop the old one first.
+        """
+        existing = await messages.index_information()
+        legacy = existing.get("message_id_1")
+        if legacy is not None and "partialFilterExpression" not in legacy:
+            await messages.drop_index("message_id_1")
+            logger.info("Replaced the legacy message_id index")
+
     async def ensure_indexes(self) -> None:
         """
         Create every index the data model relies on. Safe to call repeatedly.
@@ -58,6 +72,7 @@ class Database:
         documents that lack the field do not collide.
         """
         messages = self.collection(COL_MESSAGES)
+        await self._drop_legacy_message_id_index(messages)
         await messages.create_index(
             "message_id", unique=True,
             partialFilterExpression=_PARTIAL_STRING("message_id"),
@@ -388,14 +403,14 @@ class Database:
                     {"phone_number": phone_number},
                     {"$set": user_data}
                 )
-                logger.info(f"User updated: {phone_number}")
+                logger.info("User updated: %s", mask_phone(phone_number))
                 return str(existing_user["_id"])
             else:
                 # Insert new user
                 user_data["created_at"] = utcnow()
                 user_data["updated_at"] = utcnow()
                 result = await collection.insert_one(user_data)
-                logger.info(f"User created: {phone_number}")
+                logger.info("User created: %s", mask_phone(phone_number))
                 return str(result.inserted_id)
                 
         except Exception as e:

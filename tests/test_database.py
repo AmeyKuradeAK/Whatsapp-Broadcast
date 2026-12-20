@@ -42,6 +42,19 @@ async def test_ensure_indexes_is_repeatable(db):
     await db.ensure_indexes()
 
 
+@pytest.mark.asyncio
+async def test_ensure_indexes_replaces_the_pre_outbound_message_id_index(db):
+    """Old databases hold a plain unique index; MongoDB cannot re-create it as partial."""
+    messages = Database.collection(COL_MESSAGES)
+    await messages.drop_index("message_id_1")
+    await messages.create_index("message_id", unique=True)
+    assert "partialFilterExpression" not in (await messages.index_information())["message_id_1"]
+
+    await db.ensure_indexes()
+
+    assert "partialFilterExpression" in (await messages.index_information())["message_id_1"]
+
+
 # Claim lease
 
 @pytest.mark.asyncio
