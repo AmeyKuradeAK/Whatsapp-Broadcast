@@ -1,0 +1,53 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main, node-saas, 'node-saas-*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  node:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4 # version comes from "packageManager" in package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      # Lifecycle scripts of dependencies never run in CI.
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Secret scan
+        run: pnpm secrets:scan
+      - name: Typecheck
+        run: pnpm typecheck
+      - name: Lint (Biome + dependency rule)
+        run: pnpm lint
+      - name: Test (includes the dependency-rule tests)
+        run: pnpm test
+      - name: Audit
+        run: pnpm audit --audit-level=high
+
+  legacy-python:
+    # Parity oracle: the frozen Python tests must keep passing until the cutover (Task 36).
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11' # matches legacy-python/deployment/Dockerfile
+          cache: pip
+          cache-dependency-path: legacy-python/requirements-dev.txt
+      - run: pip install -r requirements-dev.txt
+        working-directory: legacy-python
+      - run: pytest -q
+        working-directory: legacy-python
