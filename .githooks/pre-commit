@@ -1,0 +1,4 @@
+#!/bin/sh
+# Opt-in: git config core.hooksPath .githooks
+# Scans staged files for secrets (AWS keys, Meta EAA tokens, private keys, .env files).
+exec node tools/repo-checks/src/secretScanCli.ts --staged
