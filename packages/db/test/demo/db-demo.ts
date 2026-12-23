@@ -23,7 +23,7 @@ await runWithTenant(ctx, async () => {
     country: 'IN',
     defaultCountryCode: '+91',
     timezone: 'Asia/Kolkata',
-    pepperId: 'demo-pepper-1',
+    pepper: { ciphertext: 'c2VhbGVk', nonce: 'bm9uY2U=', keyVersion: 'v1' },
     sendingEnabled: false,
     createdAt: new Date().toISOString(),
   });

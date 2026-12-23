@@ -31,6 +31,7 @@ describe('entity schemas', () => {
         'contact',
         'dedupe',
         'lease',
+        'member',
         'membership',
         'notification',
         'recipient',
@@ -110,7 +111,8 @@ describe('entity schemas', () => {
       language: 'en_US',
       status: 'APPROVED',
       category: 'UTILITY',
-      quality: 'GREEN',
+      parameterFormat: 'NAMED',
+      components: [],
       metaId: null,
       lastSyncAt: NOW_ISO,
     };

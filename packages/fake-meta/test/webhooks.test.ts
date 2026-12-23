@@ -1,3 +1,4 @@
+// biome-ignore-all lint/complexity/useLiteralKeys: the webhook payload is untyped JSON; TypeScript rejects dot access on it.
 // Signed webhook delivery, signature round trip and the documented webhook shapes.
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';

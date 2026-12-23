@@ -55,7 +55,7 @@ export function tenantMeta(tenantId: string = TID) {
     country: 'IN',
     defaultCountryCode: '+91',
     timezone: 'Asia/Kolkata',
-    pepperId: 'pepper-1',
+    pepper: { ciphertext: 'c2VhbGVk', nonce: 'bm9uY2U=', keyVersion: 'v1' },
     sendingEnabled: false,
     createdAt: '2026-12-24T03:30:00.000Z',
   };

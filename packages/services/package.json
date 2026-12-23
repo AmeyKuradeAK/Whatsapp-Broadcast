@@ -10,8 +10,16 @@
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run"
   },
+  "dependencies": {
+    "@wbsaas/core": "workspace:*",
+    "@wbsaas/db": "workspace:*",
+    "@wbsaas/meta": "workspace:*",
+    "@wbsaas/security": "workspace:*"
+  },
   "devDependencies": {
     "@types/node": "catalog:",
+    "@wbsaas/fake-meta": "workspace:*",
+    "@wbsaas/testing": "workspace:*",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

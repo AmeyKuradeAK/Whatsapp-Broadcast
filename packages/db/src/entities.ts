@@ -23,15 +23,34 @@ function entity<const T extends string, S extends z.ZodRawShape>(type: T, shape:
   });
 }
 
+/** A value sealed by the token vault (AES-256-GCM). Only ciphertext and nonce are stored. */
+const sealedValue = z.object({
+  ciphertext: z.string().min(1).max(1024),
+  nonce: z.string().min(1).max(64),
+  keyVersion: shortText(16),
+});
+
 export const tenantEntity = entity('tenant', {
   name: shortText(120),
   status: z.enum(['active', 'suspended', 'closed']),
   country: z.string().regex(/^[A-Z]{2}$/),
   defaultCountryCode: z.string().regex(/^\+\d{1,3}$/),
   timezone: shortText(64),
-  pepperId: shortText(64),
+  /** Per-tenant contact-key pepper, sealed with the vault. Never stored in plain text. */
+  pepper: sealedValue,
   sendingEnabled: z.boolean(),
+  /** Service switches. A missing key means the service default (outbound is on). */
+  services: z
+    .record(z.string().max(32), z.object({ enabled: z.boolean(), since: isoTime }))
+    .optional(),
+  /** Tenant opt-out keywords. The platform minimum ("stop") is always added when read. */
+  optOutKeywords: z.array(shortText(32)).max(20).optional(),
   createdAt: isoTime,
+});
+
+export const memberEntity = entity('member', {
+  role: z.enum(['owner', 'member']),
+  addedAt: isoTime,
 });
 
 export const tenantListingEntity = entity('tenant_listing', {
@@ -66,8 +85,9 @@ export const accountEntity = entity('account', {
   accountId: shortText(64),
   wabaId: z.string().regex(/^\d{5,20}$/),
   phoneNumberId: z.string().regex(/^\d{5,20}$/),
-  displayNumber: shortText(32),
-  verifiedName: shortText(120),
+  status: z.enum(['connected', 'disconnected']),
+  displayNumber: nullable(shortText(32)),
+  verifiedName: nullable(shortText(120)),
   qualityRating: z.enum(['GREEN', 'YELLOW', 'RED', 'UNKNOWN']),
   messagingLimit: shortText(32),
   webhookSubscribed: z.boolean(),
@@ -100,9 +120,12 @@ export const templateEntity = entity('template', {
   accId: shortText(64),
   name: z.string().regex(/^[a-z0-9_]{1,512}$/),
   language: z.string().regex(/^[a-z]{2,3}(_[A-Za-z]{2,4})?$/),
-  status: z.enum(['APPROVED', 'PENDING', 'REJECTED', 'PAUSED', 'DISABLED', 'DELETED']),
-  category: z.enum(['MARKETING', 'UTILITY', 'AUTHENTICATION']),
-  quality: z.enum(['GREEN', 'YELLOW', 'RED', 'UNKNOWN']),
+  /** Meta's status value as read from the list call (APPROVED, PAUSED, DELETED, ...). */
+  status: shortText(32),
+  category: shortText(32),
+  parameterFormat: z.enum(['POSITIONAL', 'NAMED']),
+  /** Meta-format components as submitted or as listed. Used to build sends. */
+  components: z.array(z.unknown()).max(10),
   metaId: nullable(shortText(64)),
   lastSyncAt: isoTime,
 });
@@ -113,13 +136,29 @@ export const contactEntity = entity('contact', {
   name: z.string().max(80).optional(),
   language: z.string().max(16).optional(),
   tags: z.array(shortText(32)).max(10),
+  attributes: z.record(z.string().regex(/^[a-z][a-z0-9_]{0,31}$/), z.string().max(200)).optional(),
   optIn: z.object({
     status: z.enum(['opted_in', 'opted_out', 'none']),
     source: shortText(64),
+    consentText: z.string().max(500).optional(),
+    evidenceRef: z.string().max(200).optional(),
     at: isoTime,
     categories: z.array(shortText(32)).max(4),
   }),
-  optOut: nullable(z.object({ at: isoTime, keyword: shortText(32) })),
+  /** Set by a STOP keyword or a user_preferences stop. `scope` says what is blocked. */
+  optOut: nullable(
+    z.object({
+      at: isoTime,
+      reason: shortText(64),
+      scope: z.enum(['all', 'marketing']),
+      source: shortText(32),
+      hadMarketingOptIn: z.boolean().optional(),
+    }),
+  ),
+  /** Marks that the one opt-out confirmation was claimed (set once, removed if the send fails). */
+  optOutConfirmedAt: isoTime.optional(),
+  marketingPreferenceAt: isoTime.optional(),
+  marketingBlockedUntil: isoTime.optional(),
   lastOutboundAt: isoTime.optional(),
   lastCampaign: z
     .object({
@@ -226,6 +265,7 @@ export const ENTITY_SCHEMAS = {
   tenant_listing: tenantListingEntity,
   user: userEntity,
   membership: membershipEntity,
+  member: memberEntity,
   session: sessionEntity,
   account: accountEntity,
   route: routeEntity,

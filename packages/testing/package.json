@@ -10,7 +10,11 @@
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
     "demo:db": "node ../db/test/demo/db-demo.ts",
-    "demo:meta": "node scripts/meta-demo.ts"
+    "demo:meta": "node scripts/meta-demo.ts",
+    "demo:tenancy": "node ../services/test/demo/tenancy-demo.ts",
+    "demo:connect": "node ../services/test/demo/connect-demo.ts",
+    "demo:templates": "node ../services/test/demo/templates-demo.ts",
+    "demo:contacts": "node ../services/test/demo/contacts-demo.ts"
   },
   "devDependencies": {
     "@types/node": "catalog:",

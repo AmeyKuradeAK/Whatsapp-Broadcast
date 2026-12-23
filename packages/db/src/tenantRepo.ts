@@ -3,6 +3,7 @@
 //   db.tenant(ctx)   tenant partition space only: every key must be T#<ctx.tenantId> or a
 //                    sub-partition of it. A key outside it throws KeyScopeError.
 //   db.platform()    platform partition space only (USER#, SESS#, ROUTE#, LEASE#, ACTIVE, PLATFORM).
+//   db.transactAcross(...)  one transaction over tenant and platform writes (see its comment).
 //
 // Every read filters expired TTL items (`ttl > now`), every write validates its entity schema,
 // and storage condition failures become ConditionFailedError or TransactionConditionFailedError.
@@ -91,6 +92,11 @@ export interface Repo {
   delete(key: KeyPair, options?: WriteOptions): Promise<void>;
   query(pk: string, options?: QueryOptions): Promise<QueryPage>;
   transact(writes: readonly RepoWrite[]): Promise<void>;
+  /**
+   * Validates the writes against this repo's key scope and returns the storage operations, without
+   * sending them. Used by db.transactAcross to combine tenant and platform writes in one request.
+   */
+  buildWrites(writes: readonly RepoWrite[]): WriteOp[];
   batchGet(keys: readonly KeyPair[]): Promise<AttributeMap[]>;
   batchWrite(request: BatchWriteRequest): Promise<void>;
   /**
@@ -107,12 +113,23 @@ export interface TenantRepo extends Repo {
 
 export type PlatformRepo = Repo;
 
+/**
+ * Writes for one transaction that may span the tenant and platform partitions. Operation indexes
+ * in a TransactionConditionFailedError count the tenant writes first, then the platform writes.
+ */
+export interface CrossScopeWrites {
+  tenant?: readonly RepoWrite[];
+  platform?: readonly RepoWrite[];
+}
+
 export interface Db {
   readonly capacity: CapacityTracker;
   readonly table: string;
   /** Repository for one tenant. Defaults to the tenant context bound to this call chain. */
   tenant(ctx?: TenantContext): TenantRepo;
   platform(): PlatformRepo;
+  /** All writes commit or none do. Throws TransactionConditionFailedError on a failed condition. */
+  transactAcross(writes: CrossScopeWrites, ctx?: TenantContext): Promise<void>;
 }
 
 function mapWriteError(error: unknown, operation: string): never {
@@ -120,6 +137,20 @@ function mapWriteError(error: unknown, operation: string): never {
   const name = error instanceof Error ? error.name : '';
   if (THROTTLE_CODES.includes(name)) throw new StorageError('throttled');
   throw error;
+}
+
+async function runTransaction(client: DataClient, ops: WriteOp[]): Promise<void> {
+  if (ops.length === 0 || ops.length > TRANSACT_LIMIT) {
+    throw new RangeError(`A transaction needs 1 to ${TRANSACT_LIMIT} writes`);
+  }
+  try {
+    await client.transact(ops);
+  } catch (error) {
+    const codes = transactionCancellationCodes(error);
+    if (codes === undefined) throw error;
+    const index = codes.findIndex((code) => code !== 'None');
+    throw new TransactionConditionFailedError(Math.max(0, index));
+  }
 }
 
 function assertKeyShape(key: KeyPair): void {
@@ -166,6 +197,48 @@ function createRepo(
       pendingPuts = out.unprocessedPuts;
       pendingDeletes = out.unprocessedDeletes;
     }
+  }
+
+  function buildWrites(writes: readonly RepoWrite[]): WriteOp[] {
+    return writes.map((write): WriteOp => {
+      if ('put' in write) {
+        const item = write.put;
+        checkKey({ pk: item.pk as string, sk: item.sk as string });
+        return {
+          kind: 'put',
+          input: {
+            table,
+            item: parseEntity(item),
+            ...(write.condition ? { condition: write.condition } : {}),
+          },
+        };
+      }
+      if ('update' in write) {
+        checkKey(write.update);
+        return {
+          kind: 'update',
+          input: {
+            table,
+            key: write.update,
+            update: expr.update(write.changes),
+            ...(write.condition ? { condition: write.condition } : {}),
+          },
+        };
+      }
+      if ('delete' in write) {
+        checkKey(write.delete);
+        return {
+          kind: 'delete',
+          input: {
+            table,
+            key: write.delete,
+            ...(write.condition ? { condition: write.condition } : {}),
+          },
+        };
+      }
+      checkKey(write.check);
+      return { kind: 'check', table, key: write.check, condition: write.condition };
+    });
   }
 
   const repo: Repo = {
@@ -255,54 +328,10 @@ function createRepo(
       if (writes.length === 0 || writes.length > TRANSACT_LIMIT) {
         throw new RangeError(`A transaction needs 1 to ${TRANSACT_LIMIT} writes`);
       }
-      const ops: WriteOp[] = writes.map((write): WriteOp => {
-        if ('put' in write) {
-          const item = write.put;
-          checkKey({ pk: item.pk as string, sk: item.sk as string });
-          return {
-            kind: 'put',
-            input: {
-              table,
-              item: parseEntity(item),
-              ...(write.condition ? { condition: write.condition } : {}),
-            },
-          };
-        }
-        if ('update' in write) {
-          checkKey(write.update);
-          return {
-            kind: 'update',
-            input: {
-              table,
-              key: write.update,
-              update: expr.update(write.changes),
-              ...(write.condition ? { condition: write.condition } : {}),
-            },
-          };
-        }
-        if ('delete' in write) {
-          checkKey(write.delete);
-          return {
-            kind: 'delete',
-            input: {
-              table,
-              key: write.delete,
-              ...(write.condition ? { condition: write.condition } : {}),
-            },
-          };
-        }
-        checkKey(write.check);
-        return { kind: 'check', table, key: write.check, condition: write.condition };
-      });
-      try {
-        await client.transact(ops);
-      } catch (error) {
-        const codes = transactionCancellationCodes(error);
-        if (codes === undefined) throw error;
-        const index = codes.findIndex((code) => code !== 'None');
-        throw new TransactionConditionFailedError(Math.max(0, index));
-      }
+      await runTransaction(client, buildWrites(writes));
     },
+
+    buildWrites,
 
     async batchGet(keys) {
       keys.forEach(checkKey);
@@ -366,8 +395,9 @@ export function createDb(client: DataClient, options: RepoOptions = {}): Db {
     sleep:
       options.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))),
   };
+  const platformRepo = createRepo(metered, resolved, isPlatformPartition, 'platform');
 
-  return {
+  const db: Db = {
     capacity,
     table: resolved.table,
 
@@ -382,7 +412,14 @@ export function createDb(client: DataClient, options: RepoOptions = {}): Db {
     },
 
     platform(): PlatformRepo {
-      return createRepo(metered, resolved, isPlatformPartition, 'platform');
+      return platformRepo;
+    },
+
+    async transactAcross(writes, ctx = currentTenant()) {
+      const tenantOps = db.tenant(ctx).buildWrites(writes.tenant ?? []);
+      const platformOps = platformRepo.buildWrites(writes.platform ?? []);
+      await runTransaction(metered, [...tenantOps, ...platformOps]);
     },
   };
+  return db;
 }
