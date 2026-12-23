@@ -10,6 +10,10 @@ catalog:
   typescript: 7.1.2
   vitest: 5.1.2
   "@types/node": 24.19.5
+  zod: 4.6.7
+  "@aws-sdk/client-ssm": 3.1195.0
+  "@aws-sdk/client-dynamodb": 3.1195.0
+  "@aws-sdk/lib-dynamodb": 3.1195.0
 
 minimumReleaseAgeExclude:
   - "@biomejs/biome@2.6.12"

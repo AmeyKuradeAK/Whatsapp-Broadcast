@@ -43,6 +43,33 @@ pnpm secrets:scan  # scan tracked files for secrets
 Secret scan on every commit (opt-in, changes your local git config):
 `git config core.hooksPath .githooks`
 
+## Environment
+
+Copy `.env.example` to `.env` for local runs. Names and defaults are in that file. Values are never committed.
+
+Settings read from the environment (`packages/security/src/config.ts`):
+
+- `STAGE`: `local`, `test` or `pilot`. `pilot` refuses unsigned webhooks and the local dev key provider.
+- `LOG_LEVEL`: `debug`, `info`, `warn` or `error`.
+- `GRAPH_API_VERSION`: Meta Graph API version, for example `v27.0`.
+- `GRAPH_BASE_URL`: Graph base URL. Must use https outside `STAGE=local`.
+- `ALLOW_UNSIGNED_WEBHOOKS`: accept webhooks without a signature. Local only.
+- `DEFAULT_TEMPLATE_LANGUAGE`: template language when none is given.
+- `OPT_OUT_KEYWORDS`: comma-separated opt-out keywords, compared case-insensitively.
+- `BLOCK_MARKETING_TO_US_NUMBERS`: block marketing templates to US numbers.
+- `SEND_RATE_PER_SECOND`: send rate per account.
+- `PER_RECIPIENT_MIN_INTERVAL_SECONDS`: minimum gap between two messages to one person.
+- `DAILY_LIMIT_FALLBACK`: unique-recipient daily limit used before Meta reports one.
+- `DAILY_LIMIT_SAFETY_MARGIN`: share of the daily limit that may be used (0.1 to 1).
+- `SEND_WINDOW_START_HOUR`, `SEND_WINDOW_END_HOUR`: marketing send window, in `SEND_WINDOW_TIMEZONE`.
+- `SEND_WINDOW_TIMEZONE`: IANA time zone of the send window.
+- `SENDING_LEASE_SECONDS`: lease length for one account's send loop.
+- `UNKNOWN_RECONCILE_MINUTES`: wait before an unconfirmed send is reconciled.
+- `EVENT_MAX_ATTEMPTS`: receive attempts before a webhook event goes to the dead-letter queue.
+- `WBSAAS_REAL_AWS_TESTS`: test-only. Set to `1` to run the real-DynamoDB tests against `wbsaas-test`.
+
+Secrets are not environment variables. They live in SSM Parameter Store under `/wbsaas/pilot/`: `meta/app-id`, `meta/app-secret`, `meta/verify-token`, `vault/master-v1`, `proxy/shared-secret`, `ops/alert-webhook` (optional). The kill switch is the String parameter `ops/outbound-enabled` (`true` or `false`). It is read through `createPlatformSettings`.
+
 ## Legacy Python
 
 ```
