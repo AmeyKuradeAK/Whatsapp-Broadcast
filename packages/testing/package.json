@@ -9,10 +9,13 @@
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
-    "demo:db": "node ../db/test/demo/db-demo.ts"
+    "demo:db": "node ../db/test/demo/db-demo.ts",
+    "demo:meta": "node scripts/meta-demo.ts"
   },
   "devDependencies": {
     "@types/node": "catalog:",
+    "@wbsaas/fake-meta": "workspace:*",
+    "@wbsaas/meta": "workspace:*",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

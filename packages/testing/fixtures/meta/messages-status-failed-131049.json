@@ -1,0 +1,39 @@
+{
+  "object": "whatsapp_business_account",
+  "entry": [
+    {
+      "id": "102290129340398",
+      "time": 1739321024,
+      "changes": [
+        {
+          "field": "messages",
+          "value": {
+            "messaging_product": "whatsapp",
+            "metadata": {
+              "display_phone_number": "15550783881",
+              "phone_number_id": "106540352242922"
+            },
+            "statuses": [
+              {
+                "id": "wamid.SENT01",
+                "status": "failed",
+                "timestamp": "1739321030",
+                "recipient_id": "16505551234",
+                "errors": [
+                  {
+                    "code": 131049,
+                    "title": "Message not delivered",
+                    "message": "Message not delivered",
+                    "error_data": {
+                      "details": "This message was not delivered to maintain healthy ecosystem engagement."
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
