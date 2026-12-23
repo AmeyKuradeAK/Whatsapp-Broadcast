@@ -8,7 +8,8 @@
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
-    "test": "vitest run"
+    "test": "vitest run",
+    "demo:classify": "node scripts/classify-demo.ts"
   },
   "devDependencies": {
     "@types/node": "catalog:",
