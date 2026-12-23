@@ -8,7 +8,9 @@
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
-    "test": "vitest run"
+    "test": "vitest run",
+    "demo": "node scripts/demo.ts",
+    "fake-meta": "node src/cli.ts"
   },
   "devDependencies": {
     "@types/node": "catalog:",
