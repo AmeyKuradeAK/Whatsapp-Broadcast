@@ -2,6 +2,7 @@ export const packageName = '@wbsaas/services';
 
 export * from './deps.ts';
 export * from './errors.ts';
+export * from './templates.ts';
 export * from './tenancy/accounts.ts';
 export * from './tenancy/audit.ts';
 export * from './tenancy/connectAccount.ts';

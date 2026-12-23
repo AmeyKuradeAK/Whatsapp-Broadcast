@@ -8,3 +8,4 @@ export * from './privacy.ts';
 export * from './rateLimiter.ts';
 export * from './result.ts';
 export * from './states.ts';
+export * from './templateValidation.ts';
