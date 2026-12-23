@@ -4,22 +4,22 @@ Work in progress on branch `node-saas`. `main` still holds the single-tenant Pyt
 
 ## Layout
 
-| Path | What it is |
-|---|---|
-| `packages/core` | Pure domain rules, no I/O |
-| `packages/meta` | Graph client, webhook schemas, signature |
-| `packages/db` | The only package allowed to touch DynamoDB |
-| `packages/security` | Token vault, config loader, session crypto |
-| `packages/services` | Use cases (templates, campaigns, send, onboarding, flows) |
-| `packages/fake-meta`, `packages/testing` | Fake Graph/webhook server and shared test helpers |
-| `packages/ui` | Design tokens and components (skeleton) |
-| `apps/webhook`, `events`, `worker`, `api` | Lambda entry points |
-| `apps/cli`, `apps/web` | Operator CLI, dashboard (placeholder) |
-| `infra/` | CDK app (skeleton) |
-| `e2e/` | End-to-end tests (skeleton) |
-| `tools/repo-checks` | Dependency-rule checker and secret scanner |
-| `legacy-python/` | Frozen Python service, kept as the behavioural oracle |
-| `docs/adr/` | Architecture decision records |
+| Path                                      | What it is                                                |
+| ----------------------------------------- | --------------------------------------------------------- |
+| `packages/core`                           | Pure domain rules, no I/O                                 |
+| `packages/meta`                           | Graph client, webhook schemas, signature                  |
+| `packages/db`                             | The only package allowed to touch DynamoDB                |
+| `packages/security`                       | Token vault, config loader, session crypto                |
+| `packages/services`                       | Use cases (templates, campaigns, send, onboarding, flows) |
+| `packages/fake-meta`, `packages/testing`  | Fake Graph/webhook server and shared test helpers         |
+| `packages/ui`                             | Design tokens and components (skeleton)                   |
+| `apps/webhook`, `events`, `worker`, `api` | Lambda entry points                                       |
+| `apps/cli`, `apps/web`                    | Operator CLI, dashboard (placeholder)                     |
+| `infra/`                                  | CDK app (skeleton)                                        |
+| `e2e/`                                    | End-to-end tests (skeleton)                               |
+| `tools/repo-checks`                       | Dependency-rule checker and secret scanner                |
+| `legacy-python/`                          | Frozen Python service, kept as the behavioural oracle     |
+| `docs/adr/`                               | Architecture decision records                             |
 
 Dependency rule (checked by `pnpm lint`): `core` imports nothing from the workspace; `meta`, `db`, `security` import only `core`; `services` imports those four; apps import `services` and below; `web` imports only `ui`. Only `packages/db` may import the DynamoDB AWS SDK clients. See `tools/repo-checks/src/depRules.ts`.
 

@@ -3,7 +3,7 @@ name: ci
 on:
   pull_request:
   push:
-    branches: [main, node-saas, 'node-saas-*']
+    branches: [main, node-saas, "node-saas-*"]
 
 permissions:
   contents: read
@@ -44,7 +44,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.11' # matches legacy-python/deployment/Dockerfile
+          python-version: "3.11" # matches legacy-python/deployment/Dockerfile
           cache: pip
           cache-dependency-path: legacy-python/requirements-dev.txt
       - run: pip install -r requirements-dev.txt
