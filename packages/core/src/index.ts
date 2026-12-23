@@ -1,6 +1,7 @@
 export const packageName = '@wbsaas/core';
 
 export * from './clock.ts';
+export * from './csvImport.ts';
 export * from './ids.ts';
 export * from './metaErrors.ts';
 export * from './phone.ts';
