@@ -8,7 +8,13 @@
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
-    "test": "vitest run"
+    "test": "vitest run",
+    "demo:vault": "node scripts/vault-demo.ts"
+  },
+  "dependencies": {
+    "@aws-sdk/client-ssm": "catalog:",
+    "@wbsaas/core": "workspace:*",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@types/node": "catalog:",

@@ -1,2 +1,3 @@
-// Skeleton from Task 1. Real code arrives with the task that owns this package.
 export const packageName = '@wbsaas/testing';
+export * from './ddb.ts';
+export * from './memoryDdb.ts';
