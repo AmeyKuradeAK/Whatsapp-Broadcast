@@ -29,9 +29,6 @@ env.bak/
 venv.bak/
 
 # Environment Variables
-.env
-.env.local
-.env.*.local
 
 # IDE
 .vscode/
@@ -59,8 +56,8 @@ logs/
 *.sqlite3
 
 # Deployment
-deployment/*.key
-deployment/*.pem
+legacy-python/deployment/*.key
+legacy-python/deployment/*.pem
 
 # OS
 Thumbs.db
@@ -70,3 +67,21 @@ Thumbs.db
 uploads/
 temp/
 *.tmp
+
+# Node / TypeScript monorepo
+node_modules/
+.pnpm-store/
+dist/
+.next/
+.turbo/
+.amplify/
+cdk.out/
+coverage/
+*.tsbuildinfo
+.secrets/
+# Environment files: never commit, except the templates
+.env*
+!.env.example
+!**/.env.example
+# Local test data
+.dynamodb/

@@ -1,0 +1,23 @@
+{
+  "name": "wbsaas",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.30.1",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "typecheck": "turbo run typecheck",
+    "lint": "biome check . && node tools/repo-checks/src/depRulesCli.ts",
+    "format": "biome format --write .",
+    "test": "turbo run test",
+    "build": "turbo run build",
+    "check": "pnpm lint && pnpm typecheck && pnpm test",
+    "deps:check": "node tools/repo-checks/src/depRulesCli.ts",
+    "secrets:scan": "node tools/repo-checks/src/secretScanCli.ts"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.12",
+    "turbo": "2.11.17"
+  }
+}

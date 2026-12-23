@@ -1,0 +1,25 @@
+packages:
+  - packages/*
+  - apps/*
+  - tools/*
+  - infra
+  - e2e
+
+# Single place for shared dev tool versions. Packages reference them as "catalog:".
+catalog:
+  typescript: 7.1.2
+  vitest: 5.1.2
+  "@types/node": 24.19.5
+
+minimumReleaseAgeExclude:
+  - "@biomejs/biome@2.6.12"
+  - "@biomejs/cli-android-arm64@2.6.12"
+  - "@biomejs/cli-android-x64@2.6.12"
+  - "@biomejs/cli-darwin-arm64@2.6.12"
+  - "@biomejs/cli-darwin-x64@2.6.12"
+  - "@biomejs/cli-linux-arm64-musl@2.6.12"
+  - "@biomejs/cli-linux-arm64@2.6.12"
+  - "@biomejs/cli-linux-x64-musl@2.6.12"
+  - "@biomejs/cli-linux-x64@2.6.12"
+  - "@biomejs/cli-win32-arm64@2.6.12"
+  - "@biomejs/cli-win32-x64@2.6.12"
