@@ -61,6 +61,11 @@ export function tenantSubPartition(tenantId: string, ...scope: string[]): string
 export const tenantKeys = {
   /** Tenant settings: T#<tid> / META. */
   meta: (tid: string): KeyPair => ({ pk: tenantPartition(tid), sk: 'META' }),
+  /** Member list row (duplicate of the membership, written in the same transaction): T#<tid> / MEM#<sub>. */
+  member: (tid: string, sub: string): KeyPair => ({
+    pk: tenantPartition(tid),
+    sk: `MEM#${segment(sub)}`,
+  }),
   /** WhatsApp account: T#<tid> / ACC#<accId>. One item per phone number. */
   account: (tid: string, accId: string): KeyPair => ({
     pk: tenantPartition(tid),

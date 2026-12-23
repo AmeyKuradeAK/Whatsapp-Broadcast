@@ -32,7 +32,7 @@ describe.skipIf(!enabled)('real DynamoDB (wbsaas-test)', () => {
     country: 'IN',
     defaultCountryCode: '+91',
     timezone: 'Asia/Kolkata',
-    pepperId: 'aws-test',
+    pepper: { ciphertext: 'c2VhbGVk', nonce: 'bm9uY2U=', keyVersion: 'v1' },
     sendingEnabled: false,
     createdAt: '2026-12-24T00:00:00.000Z',
   };
