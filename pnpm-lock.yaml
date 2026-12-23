@@ -365,10 +365,20 @@ importers:
         version: 5.1.2(@types/node@24.19.5)(vite@8.4.5(@types/node@24.19.5))
 
   packages/meta:
+    dependencies:
+      '@wbsaas/core':
+        specifier: workspace:*
+        version: link:../core
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.5
+      '@wbsaas/fake-meta':
+        specifier: workspace:*
+        version: link:../fake-meta
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
@@ -415,6 +425,12 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.5
+      '@wbsaas/fake-meta':
+        specifier: workspace:*
+        version: link:../fake-meta
+      '@wbsaas/meta':
+        specifier: workspace:*
+        version: link:../meta
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
