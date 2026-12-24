@@ -247,6 +247,12 @@ function operandValue(operand: Operand, item: Item, placeholders: Placeholders):
 
 function compareValues(op: string, left: unknown, right: unknown): boolean {
   if (left === undefined || right === undefined) return false;
+  // DynamoDB compares booleans for equality (the only ordering it allows on them is none).
+  if (typeof left === 'boolean' && typeof right === 'boolean') {
+    if (op === '=') return left === right;
+    if (op === '<>') return left !== right;
+    return false;
+  }
   const sameType =
     typeof left === typeof right && (typeof left === 'number' || typeof left === 'string');
   if (!sameType) return op === '<>';

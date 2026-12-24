@@ -163,7 +163,11 @@ export async function connectAccount(
       expiresAt: null,
       status: 'active',
     },
-    circuit: { open: false, reason: null, code: null, at: null },
+    circuitOpen: false,
+    circuitReason: null,
+    circuitCode: null,
+    circuitAt: null,
+    circuitBy: null,
     createdAt: now,
   };
 

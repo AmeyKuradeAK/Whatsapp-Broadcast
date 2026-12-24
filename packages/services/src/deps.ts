@@ -13,6 +13,21 @@ export interface ServiceDeps {
   readonly newId?: () => string;
   /** Waits for `ms` milliseconds. Replaced in tests so paced work does not take real time. */
   readonly sleep?: (ms: number) => Promise<void>;
+  /**
+   * Platform kill switch (SSM, read by the caller). Missing or false means no outbound send: the
+   * send path fails closed.
+   */
+  readonly outboundEnabled?: () => Promise<boolean>;
+  /** Operator alert sink (the ops webhook). Missing means operator alerts are dropped, not raised. */
+  readonly operatorAlert?: (alert: OperatorAlert) => Promise<void>;
+}
+
+/** Operator alert. Carries codes and ids only, never a token, phone number or message text. */
+export interface OperatorAlert {
+  readonly severity: 'info' | 'warning' | 'critical';
+  readonly title: string;
+  readonly tenantId?: string;
+  readonly code?: string;
 }
 
 export interface ResolvedDeps {
@@ -21,6 +36,8 @@ export interface ResolvedDeps {
   readonly clock: Clock;
   readonly newId: () => string;
   readonly sleep: (ms: number) => Promise<void>;
+  readonly outboundEnabled: () => Promise<boolean>;
+  readonly operatorAlert: (alert: OperatorAlert) => Promise<void>;
 }
 
 export function resolveDeps(deps: ServiceDeps): ResolvedDeps {
@@ -31,6 +48,8 @@ export function resolveDeps(deps: ServiceDeps): ResolvedDeps {
     clock,
     newId: deps.newId ?? (() => ulid(clock().getTime())),
     sleep: deps.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))),
+    outboundEnabled: deps.outboundEnabled ?? (async () => false),
+    operatorAlert: deps.operatorAlert ?? (async () => {}),
   };
 }
 

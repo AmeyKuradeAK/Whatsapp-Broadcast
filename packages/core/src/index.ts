@@ -8,5 +8,7 @@ export * from './phone.ts';
 export * from './privacy.ts';
 export * from './rateLimiter.ts';
 export * from './result.ts';
+export * from './segment.ts';
 export * from './states.ts';
+export * from './templatePayload.ts';
 export * from './templateValidation.ts';

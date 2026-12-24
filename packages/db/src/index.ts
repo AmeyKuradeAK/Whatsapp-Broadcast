@@ -1,4 +1,6 @@
 export const packageName = '@wbsaas/db';
+export * from './budgetRepo.ts';
+export * from './campaignRepo.ts';
 export * from './capacity.ts';
 export * from './dataClient.ts';
 export * from './entities.ts';

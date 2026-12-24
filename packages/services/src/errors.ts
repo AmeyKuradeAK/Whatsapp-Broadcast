@@ -135,6 +135,13 @@ export class TemplateNotApprovedError extends ServiceError {
   }
 }
 
+export class CampaignNotFoundError extends ServiceError {
+  constructor() {
+    super('CAMPAIGN_NOT_FOUND', 'Campaign not found');
+    this.name = 'CampaignNotFoundError';
+  }
+}
+
 export class TemplateNotFoundError extends ServiceError {
   constructor() {
     super('TEMPLATE_NOT_FOUND', 'Template not found for this account');

@@ -45,6 +45,11 @@ export const tenantEntity = entity('tenant', {
     .optional(),
   /** Tenant opt-out keywords. The platform minimum ("stop") is always added when read. */
   optOutKeywords: z.array(shortText(32)).max(20).optional(),
+  /** Numbers the owner may send a test template to (E.164). Empty means no test sends. */
+  testRecipients: z
+    .array(z.string().regex(/^\+\d{8,15}$/))
+    .max(5)
+    .optional(),
   createdAt: isoTime,
 });
 
@@ -102,12 +107,16 @@ export const accountEntity = entity('account', {
       status: z.enum(['active', 'revoked', 'invalid']),
     }),
   ),
-  circuit: z.object({
-    open: z.boolean(),
-    reason: nullable(shortText(200)),
-    code: nullable(z.number().int()),
-    at: nullable(isoTime),
-  }),
+  /**
+   * Account circuit (one number stops, the tenant is told). Top-level fields so the open and close
+   * writes can use a condition on circuitOpen. circuitBy says who opened it: a quality sync never
+   * closes a circuit opened by the system or the owner.
+   */
+  circuitOpen: z.boolean(),
+  circuitReason: nullable(shortText(200)),
+  circuitCode: nullable(z.number().int()),
+  circuitAt: nullable(isoTime),
+  circuitBy: nullable(z.enum(['system', 'quality', 'owner'])),
   createdAt: isoTime,
 });
 
@@ -159,6 +168,8 @@ export const contactEntity = entity('contact', {
   optOutConfirmedAt: isoTime.optional(),
   marketingPreferenceAt: isoTime.optional(),
   marketingBlockedUntil: isoTime.optional(),
+  /** Undeliverable (131026) count. Two or more suppress the contact (plan 6.6). */
+  undeliverableCount: z.number().int().min(0).optional(),
   lastOutboundAt: isoTime.optional(),
   lastCampaign: z
     .object({
@@ -179,8 +190,19 @@ export const campaignEntity = entity('campaign', {
   name: shortText(120),
   accId: shortText(64),
   template: z.object({ name: shortText(512), language: shortText(16) }),
+  /** The segment DSL as JSON (validated by core parseSegmentSpec before it is stored). */
+  segment: z.string().max(3000),
   status: z.enum(['draft', 'scheduled', 'running', 'paused', 'cancelled', 'completed']),
-  counts: z.record(z.string().max(32), z.number().int().min(0)),
+  /** Per-state counters at the top level, so one ADD per batch can update them (plan 4.5). */
+  accepted: z.number().int().min(0),
+  sent: z.number().int().min(0),
+  delivered: z.number().int().min(0),
+  read: z.number().int().min(0),
+  failed: z.number().int().min(0),
+  skipped: z.number().int().min(0),
+  /** Report cache (60 seconds), stored as a JSON string. */
+  reportCacheAt: epochSeconds.optional(),
+  reportCache: z.string().max(3000).optional(),
   cursor: z.number().int().min(0),
   total: z.number().int().min(0),
   createdBy: shortText(128),
@@ -197,6 +219,10 @@ export const recipientEntity = entity('recipient', {
   wamid: shortText(128).optional(),
   status: z.enum(['accepted', 'sent', 'delivered', 'read', 'failed']).optional(),
   rank: z.number().int().min(0).max(3).optional(),
+  /** Why the recipient was skipped or deferred (a short code, never a value). */
+  reason: shortText(64).optional(),
+  /** From the status webhook; billable and category as Meta reports them. */
+  pricing: z.object({ category: shortText(32), billable: z.boolean() }).optional(),
   /** At most three errors, each with a code and a title capped at 200 characters. */
   errors: z.array(z.object({ code: z.number().int(), title: z.string().max(200) })).max(3),
 });

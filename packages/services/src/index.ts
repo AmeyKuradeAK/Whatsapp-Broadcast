@@ -1,9 +1,17 @@
 export const packageName = '@wbsaas/services';
 
+export * from './accountEvents.ts';
+export * from './adminActions.ts';
+export * from './alerts.ts';
+export * from './budget.ts';
+export * from './campaigns.ts';
 export * from './contacts.ts';
 export * from './deps.ts';
 export * from './errors.ts';
 export * from './optout.ts';
+export * from './reporting.ts';
+export * from './send.ts';
+export * from './status.ts';
 export * from './suppression.ts';
 export * from './templates.ts';
 export * from './tenancy/accounts.ts';
