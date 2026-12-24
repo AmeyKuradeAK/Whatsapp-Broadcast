@@ -1,0 +1,56 @@
+{
+  "id": "TASK-06",
+  "new_task": 6,
+  "title": "API and Cognito sign-in",
+  "old_tasks": [17, 18, 19],
+  "type": "feat",
+  "description": "The authenticated, tenant-bound Hono API for the dashboard: foundation (request id, limits, shared-secret check, session, tenant context, roles), Cognito sign-in with server-side sessions (code and PKCE exchange, ID token verification, CSRF), and the in-scope routes (accounts incl. connect by paste, templates, contacts, campaigns, reports, send-test, notifications), plus the operator script that creates a tenant and its first owner. The auth CDK stack is TASK-07. Platform admin, team, flows, onboarding, export and delete routes are not built.",
+  "depends_on": ["TASK-01", "TASK-02", "TASK-03", "TASK-04", "TASK-05"],
+  "reused_feat_files": [],
+  "reused_feat_files_note": "No batch 1 FEAT file exists for old Tasks 17 to 19. Build from plan 3.7, 5.1 rows main.py and admin.py, and 11 Tasks 17 to 19.",
+  "skills": ["aws-serverless", "aws-auth"],
+  "owned_paths": [
+    "apps/api/src/**, apps/api/scripts/create-tenant.ts, apps/api/test/**",
+    "packages/api-types/** (new package, @wbsaas/api-types)",
+    "tools/repo-checks/src/depRules.ts and depRules.test.ts (only: add `'api-types': []` and add `'api-types'` to the `api` entry, with tests)",
+    "packages/testing/src/oidcStub.ts and packages/testing/scripts/api-demo.ts with script demo:api"
+  ],
+  "python_tests_to_port": [
+    "test_main.py: health ok when the database answers; 503 with a generic body when it is down and no exception text leaks; startup fails without the app secret; CORS off by default (the Docker and compose tests are not ported)",
+    "test_admin_api.py (17), rewritten for sessions: 401 on every route without a session; templates sync then list; create-template validation error never reaches Meta; create submits to Meta; CSV import accepts evidence and rejects the rest; empty, binary and oversize import rejected; dry run never reaches Meta; campaign lifecycle; unknown campaign is 404; campaign create validation; send-test refused while outbound is disabled and for a number outside the allowlist; send-test to an allowlisted number; Meta error becomes a safe 502 without Meta text"
+  ],
+  "steps": [
+    "Run the start protocol from c:\\Dev-Drive\\Whatsapp-Broadcast-\\.agents\\tasks\\node-saas-run\\reduced\\context.json. Read context.json, the rules file, this spec and the TASK-01 to TASK-05 findings. Load skills aws-serverless and aws-auth. Read plan 3.7, 5.1 rows main.py and admin.py, 11 Tasks 17 to 19, legacy-python/app/routers/admin.py, app/main.py, tests/test_admin_api.py, tests/test_main.py.",
+    "API TYPES: create packages/api-types (name @wbsaas/api-types, imports nothing from the workspace; dependency zod): zod request and response schemas and inferred types for every route below, plus an exported route table (method, path pattern, request schema, response schema, required role) that the API tests use to build the cross-tenant matrix and that the dashboard proxy (TASK-08) uses as its allow-list. Edit tools/repo-checks/src/depRules.ts: add `'api-types': []` to ALLOWED and add `'api-types'` to the `api` entry; add tests in depRules.test.ts (api may import api-types; services may not; web may). Do not change any other rule.",
+    "FOUNDATION in apps/api/src/{app,middleware,errors,openapi}.ts (add `hono`, MIT, check audit; workspace deps core, meta, db, security, services, api-types; devDependencies testing, fake-meta): request id, structured logging through the security logger, body limit (5 MB for import, 1 MB otherwise), constant-time check of the shared-secret header `x-wbsaas-proxy` against the SSM value, session lookup, membership read to get tenant and role (tenant and role never come from a client header or token claim), TenantContext binding with AsyncLocalStorage, requireRole (owner, member), requireService, error model with codes and safe messages (no Meta text, a request id), `/health` returning a generic body and 503 when storage is down, no CORS, state-changing routes require `Origin` equal to the dashboard origin plus the per-session CSRF header. A repeated start on a running campaign is a no-op 200 (no separate idempotency-key store).",
+    "AUTH in apps/api/src/auth/{callback,session,logout}.ts: `POST /auth/callback` takes `code` and `code_verifier`, exchanges them with the Cognito managed-login token endpoint through an injected HTTP client, verifies the ID token with `aws-jwt-verify` (issuer, audience, token_use `id`, expiry; negative tests for wrong audience, expired, wrong token_use, bad signature), loads the user and membership by the Cognito `sub`, creates a `SESS#<256-bit random>` item (ttl 12 h absolute, idle timeout 60 min, rotation every 15 min, csrf token) and returns only the opaque session id and csrf token; unknown sub gets 403 with a safe message (no self sign-up). `POST /auth/logout` deletes the session. Local stub: packages/testing/src/oidcStub.ts generates an RSA key pair with node:crypto, signs ID tokens and exposes the JWKS to the verifier through `aws-jwt-verify`'s offline JWKS cache so tests make no network call. Tests: session fixation and rotation, CSRF, idle and absolute timeout, forged and missing shared secret, forged tenant headers ignored.",
+    "ROUTES in apps/api/src/routes/*.ts calling packages/services only: `GET /me`; accounts: `GET /accounts`, `POST /accounts/connect` (body wabaId, accessToken, optional phoneNumberId; 409 with the number choices when several; maps typed errors to safe codes; the token never appears in logs, responses or errors), `DELETE /accounts/:id`, `GET /accounts/:id/health`, `POST /accounts/:id/refresh` (syncAccountState), `POST /accounts/:id/circuit/close` (owner only); templates: `GET`, `POST /templates/sync`, `POST`, `DELETE /templates/:id`; contacts: `GET` (cursor), `POST /contacts/import` (CSV text body, `?dryRun=1` preview, attestation field required, 5 MB cap, rejects returned with reasons), `GET /contacts/opt-outs`; campaigns: `GET`, `POST`, `GET /:id`, `POST /:id/dry-run`, `POST /:id/start|pause|cancel`, `GET /:id/report`; `POST /send-test`; notifications: `GET`, `POST /:id/read`. Zod schemas from api-types; opaque signed pagination cursors built from LastEvaluatedKey; ids with `#` characters rejected. A Lambda adapter apps/api/src/handler.ts (`hono/aws-lambda` for Function URL events) exports `handler`.",
+    "OPERATOR SCRIPT apps/api/scripts/create-tenant.ts: arguments `--name`, `--owner-email`, `--country` (default IN), `--local` (against the test adapter) or `--real` (real table; only run in TASK-09 with the user's yes). Creates the tenant, creates the Cognito user with `AdminCreateUser` through an injected client interface (real client `@aws-sdk/client-cognito-identity-provider`, region ap-south-1, Cognito's default email invitation; never prints a password), writes user and membership (role owner). Tests with a fake Cognito client. Add the SDK as a dependency of apps/api only.",
+    "Tests: unauthenticated and forged-header requests on every route (401); cross-tenant id probing returns 404 for every id-taking route (matrix over the router's registered routes, built from the route table so a new route cannot skip it); role matrix; port the Python cases listed above; 5 MB import limit; safe error bodies (no Meta text, no stack); contract tests that every response parses with its api-types schema. Demo `demo:api` in packages/testing/scripts/api-demo.ts: sign-in through the OIDC stub, `GET /me`, connect by paste against fake Meta, sync templates, import a CSV, create and start a campaign, run the worker once, read the report; also prints 401 without a session and 404 for another tenant's campaign id.",
+    "Run `pnpm --filter @wbsaas/api test`, `pnpm --filter @wbsaas/api-types test`, `pnpm --filter @wbsaas/services test`, typechecks, `pnpm --filter @wbsaas/testing demo:api`, `pnpm check`, `pnpm secrets:scan`, `pnpm audit --audit-level=high`. Commits: `feat(api-types,tools): api-types package and dependency rule (Task 6)`, `feat(api): hono API, sessions, Cognito sign-in and routes (Task 6)`.",
+    "Run the finish protocol from context.json and update the progress table row for new Task 6."
+  ],
+  "acceptance_criteria": [
+    "Every route returns 401 without a valid session and shared secret; a tenant A session asking for a tenant B id gets 404 on every id-taking route (generated matrix)",
+    "ID token verification negative cases pass; sessions rotate, expire idle and absolute, and CSRF is enforced",
+    "`POST /accounts/connect` connects through fake Meta and never exposes the token",
+    "`demo:api` completes the walk from sign-in to the campaign report",
+    "create-tenant works against the test adapter with a fake Cognito client and prints no password",
+    "depRules allows api -> api-types and web -> api-types only; `pnpm check` green in node-saas after the merge"
+  ],
+  "verification": [
+    "pnpm --filter @wbsaas/api test",
+    "pnpm --filter @wbsaas/api-types test",
+    "pnpm --filter @wbsaas/services test",
+    "pnpm --filter @wbsaas/repo-checks test",
+    "pnpm --filter @wbsaas/testing demo:api",
+    "pnpm check",
+    "pnpm secrets:scan",
+    "pnpm audit --audit-level=high"
+  ],
+  "demo": "demo:api walk (sign-in stub, connect, templates, import, campaign, worker, report) and the 401 / 404 probes.",
+  "pause_points": [],
+  "status": "pending",
+  "blocked_reason": null,
+  "findings": []
+}

@@ -1,0 +1,65 @@
+{
+  "id": "TASK-08",
+  "new_task": 8,
+  "title": "Dashboard: sign-in, connect WhatsApp, templates, contacts, campaigns, reports (Next.js for Amplify Gen 3)",
+  "old_tasks": [21, 22, 23, 24],
+  "type": "feat",
+  "description": "Design brief and tokens (docs/DESIGN.md, packages/ui), the apps/web shell, and the six in-scope screens: sign-in, Connect WhatsApp (paste business account ID and access token) with account health, templates, contacts, campaigns and reports, plus a small overview. English only, no Playwright, no Embedded Signup, no auto-reply, team, notification centre, settings or platform screens. MUST pause twice for the user (design interview, look sign-off). A review loop (sonnet reviewer, max 2 iterations) follows this task and covers TASK-06 to TASK-08. No Amplify CLI command is run here (TASK-09).",
+  "depends_on": ["TASK-06"],
+  "reused_feat_files": [
+    {
+      "file": "c:\\Dev-Drive\\Whatsapp-Broadcast-\\.agents\\tasks\\node-saas-run\\task-node-saas-batch1\\features\\FEAT-006.json",
+      "use": "Old Task 21 design brief, tokens and app shell.",
+      "steps_apply": ["1 (skills and plan 7.1 to 7.9 reading)", "2 (PAUSE POINT 1: interview)", "3 (docs/DESIGN.md)", "4 (packages/ui, only components the six screens use)", "5 (apps/web shell without the dropped parts)", "6 (tests: contrast, snapshot of primitives, axe with jsdom, bundle budget)", "7 (review against no-ai-design-slop, web-typography, better-typography, designing-beautiful-websites)", "8 (PAUSE POINT 2: look sign-off)", "9 (run and commit)"],
+      "steps_dropped": ["10 (merge protocol: use the finish protocol of context.json)", "next-intl scaffold and `hi` message files, Devanagari font", "tenant switcher placeholder", "shadcn components not used by the six screens (sheet, dropdown, tabs only if needed)", "Playwright screenshots at 360/768/1280 px (the owner views the mock-API build instead)"]
+    }
+  ],
+  "skills": ["frontend-design-deslop", "impeccable", "designing-beautiful-websites", "no-ai-design-slop", "better-typography", "web-typography", "microinteractions", "product-designer", "ux-heuristics-audit", "web-design-guidelines", "core-web-vitals", "aws-amplify (adapter and build rules only; no CLI)", "aws-auth (cookie and callback handling)"],
+  "owned_paths": [
+    "packages/ui/**",
+    "docs/DESIGN.md",
+    "apps/web/** (src/app/{login,connect,account,templates,contacts,campaigns,api}, src/app/page.tsx, next.config, test setup)",
+    "pnpm-workspace.yaml (catalog additions for react, next, tailwind and test libraries)"
+  ],
+  "python_tests_to_port": [],
+  "steps": [
+    "Run the start protocol from c:\\Dev-Drive\\Whatsapp-Broadcast-\\.agents\\tasks\\node-saas-run\\reduced\\context.json. Read context.json, the rules file, this spec and the TASK-06 findings (route list, api-types, session and CSRF header names, shared-secret header). Load the skills named in this spec with load_resource. Read plan 7.1 to 7.9 and 3.3, 3.7. Read the aws-amplify skill's Next.js integration and deployment references for adapter requirements: do not run any `aws` or `amplify` command.",
+    "PAUSE POINT 1 (must wait): call send_message to the parent with severity 'warning' containing the frontend-design-deslop interview questions: three to five adjectives for the look, who uses it (client staff on phones versus desktop), devices, products to avoid copying, light only or dark too, and the plan 7.4 default brief as a proposed answer so the owner can reply 'default'. Do not proceed on assumptions. If the owner says default, use the plan 7.4 brief.",
+    "Write docs/DESIGN.md (impeccable context, Operate mode: restraint, purpose, tokens, type scale, spacing, states, copy voice, anti-slop rules from plan 7.5, accessibility rules from 7.6). English only. The consent and opt-out wording is plain and factual.",
+    "packages/ui (imports nothing from the workspace): src/tokens.css (OKLCH roles, type scale, spacing, radius, motion), Tailwind v4 theme, only the primitives the six screens need (button, input, label, select, checkbox, dialog, table primitives, toast, skeleton, badge, tooltip), status chip, empty state, page header, form field wrapper, file input. New dependencies (react, tailwindcss, radix primitives, class-variance-authority and the like) each need a reason, a license check and `pnpm audit --audit-level=high`; shared versions go in the catalog.",
+    "apps/web shell (Next.js App Router, TypeScript, React; check the current stable Next.js major and the Amplify Gen 3 adapter requirement with the aws-amplify skill and record both; apps/web imports only @wbsaas/ui and @wbsaas/api-types): layouts, nav (Overview, Campaigns, Contacts, Templates, WhatsApp number), skip link, error and 404 pages, next/font with self-hosted variable fonts chosen in the design brief, security headers in next.config, a /dev/ui components page excluded from production builds (tested), static shells with client-side data loading (server code only in the proxy route handler and the auth callback). Wire the adapter configuration the skill requires, but do not deploy.",
+    "PROXY AND AUTH (apps/web/src/app/api): `auth/login` redirects to the Cognito managed-login URL with a PKCE challenge and state (values from env, never hard-coded; verifier in a short-lived HttpOnly cookie), `auth/callback` forwards `code` and `code_verifier` to the API `POST /auth/callback`, stores the opaque session id in a `__Host-sid` cookie (HttpOnly; Secure; SameSite=Lax; Path=/) and the CSRF token where the API contract says, `auth/logout`; `v1/[...path]/route.ts` is the proxy to the API Function URL: adds the shared-secret header `x-wbsaas-proxy` and the session id, forwards the CSRF header, 1 MB limit except the contacts import route, never logs bodies, allows only the route table of api-types. Environment: API_URL, PROXY_SECRET, COOKIE_KEY and Cognito settings come from env (Amplify `var set --secret` in TASK-09); `.env.local` is gitignored. Dev-only mock API: when WEB_MOCK_API=1 and NODE_ENV is not production the proxy serves fixtures from apps/web/src/dev/mockApi.ts (Indian sample data: names, +91 numbers, template names, a 300-recipient campaign report); the mock is refused in production (tested) and excluded from the production bundle.",
+    "SCREENS (react-hook-form + zod for forms, TanStack Query or plain fetch; no global store; api-types for every request and response): (a) login page and signed-out states; (b) WhatsApp number: Connect form (WhatsApp Business account ID, access token as a password-type field with autocomplete off, number picker when the API answers 409 with choices, clear errors for invalid token and not-accessible WABA, success state; the token is never kept in state after submit, never in a URL, never logged) and account health (status, quality rating, messaging limit, used today, billing currency if present, circuit state with an owner-only Close circuit button, token and webhook status, refresh, disconnect with typed confirmation); (c) templates: list with status chips and category, Sync button with result, create form (name, language, category, body with variables and examples, text header, footer, quick-reply and URL buttons) with live WhatsApp-style preview and the server's validation messages, delete; (d) contacts: table (50 per page, cursor, exact phone search, opt-in filter), import wizard (file, column mapping, evidence columns check, attestation checkbox, preview via dryRun, result with rejected rows download as CSV), opt-out list; (e) campaigns: list, builder (template, segment builder over the DSL with tags and opt-in category, parameter mapping with sample values, window), dry run result with exact counts and first send time, start confirmation naming the number of recipients, pause, cancel, live progress polling every 5 s that stops when the tab is hidden, report (state counts, failures by plain-language reason with the Meta code, billable counts by category); (f) overview: today's counts, running campaigns, attention list from notifications (token invalid, template rejected, circuit open) as dismissible banners. Every screen has loading, empty and error states.",
+    "TESTS (vitest, jsdom, @testing-library/react, axe-core; no browser download): a contrast test computed from the tokens (WCAG AA for every text pair used); snapshot test of primitives in the light theme; axe on the shell and on each screen's main states with the mock data; form tests with invalid and very long values; the connect form never renders the token back and clears it after submit; the proxy route refuses unknown paths, adds the secret and never logs bodies; polling stops when `document.hidden`; CSV rejects download; mock API refused in production; a bundle-size budget check script. Keep `pnpm check` green.",
+    "REVIEW against no-ai-design-slop, web-typography, better-typography, designing-beautiful-websites, ux-heuristics-audit on the connect form and campaign builder, and web-design-guidelines (fetch the current guidelines at review time); fix findings.",
+    "PAUSE POINT 2 (must wait): send_message severity 'warning' that gives the exact command to view the app with the mock API (for example `$env:WEB_MOCK_API='1'; pnpm --filter @wbsaas/web dev`, started in the background only if the owner agrees), tells the owner to check 360, 768 and 1280 px in the browser's device toolbar, and asks for sign-off on the look. Record the answer in findings. Stop any server you started.",
+    "Run `pnpm --filter @wbsaas/ui test`, `pnpm --filter @wbsaas/web test`, typechecks, `pnpm --filter @wbsaas/web build` once at the end (one heavy process at a time), `pnpm check`, `pnpm audit --audit-level=high`, `pnpm secrets:scan`. Commits: `feat(ui): design tokens and primitives (Task 8)`, `feat(web): shell, sign-in, proxy and mock API (Task 8)`, `feat(web): connect, templates, contacts, campaigns and reports screens (Task 8)`.",
+    "Run the finish protocol from context.json and update the progress table row for new Task 8 (include sign-off status). Leave findings complete for the review loop."
+  ],
+  "acceptance_criteria": [
+    "docs/DESIGN.md exists and reflects the owner's answers (or the confirmed default); both pause points were answered and recorded in findings",
+    "Contrast test passes for every text token pair; axe reports no violations on the shell and the six screens' main states",
+    "The connect form never shows, keeps or logs the token after submit (tested); the proxy adds the shared secret and never logs bodies (tested)",
+    "With WEB_MOCK_API=1 every screen renders at 360, 768 and 1280 px; the mock API is refused in production (tested)",
+    "/dev/ui is excluded from the production build; `pnpm --filter @wbsaas/web build` succeeds once",
+    "No i18n, no Hindi, no ES launch code, no auto-reply, team, settings or platform screens exist",
+    "`pnpm check` green in node-saas after the merge"
+  ],
+  "verification": [
+    "pnpm --filter @wbsaas/ui test",
+    "pnpm --filter @wbsaas/web test",
+    "pnpm --filter @wbsaas/web build",
+    "pnpm check",
+    "pnpm audit --audit-level=high",
+    "pnpm secrets:scan"
+  ],
+  "demo": "With WEB_MOCK_API=1 the owner sees every screen at 360, 768 and 1280 px. The real-API walk happens in TASK-09.",
+  "pause_points": [
+    "PAUSE 1: design interview questions plus the plan 7.4 default brief (send_message warning, wait)",
+    "PAUSE 2: how to view the build at 360, 768 and 1280 px and the sign-off of the look (send_message warning, wait)",
+    "Ask before anything that downloads browsers or starts a long-running server"
+  ],
+  "status": "pending",
+  "blocked_reason": null,
+  "findings": []
+}

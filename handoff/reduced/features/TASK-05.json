@@ -1,0 +1,56 @@
+{
+  "id": "TASK-05",
+  "new_task": 5,
+  "title": "Webhook receiver: delivery status and STOP / opt-out only",
+  "old_tasks": [9, "small part of 16"],
+  "type": "feat",
+  "description": "apps/webhook (signed receiver: GET verify, POST HMAC check, route per tenant, queue) and apps/events (queue consumer: statuses to the status service, inbound STOP to opt-out, user_preferences to opt-out, everything else acknowledged and ignored). No flow engine, no replies, no template or account webhook handlers. A review loop (sonnet reviewer, max 2 iterations) follows this task and covers TASK-01 to TASK-05.",
+  "depends_on": ["TASK-03", "TASK-04"],
+  "reused_feat_files": [],
+  "reused_feat_files_note": "No batch 1 FEAT file exists for old Task 9. Build from plan 3.5, 3.6 and 11 Task 9.",
+  "skills": ["aws-serverless", "aws-sdk-js-v3-usage"],
+  "owned_paths": [
+    "apps/webhook/src/**",
+    "apps/events/src/**",
+    "packages/services/src/{webhookRouting,eventDispatch,inboundOptOut}.ts and tests",
+    "packages/testing/scripts/webhook-demo.ts and the demo:webhook script"
+  ],
+  "python_tests_to_port": [
+    "test_webhook.py (14): GET verification success, failure, missing parameters; valid and duplicate message; status is separate; invalid and valid signature; unsigned refused without flag or secret; flag does not bypass the signature when a secret is set; persist failure returns 503; handler failure still acknowledges; invalid JSON is acknowledged and not stored",
+    "test_events.py (16): same body twice processed once; duplicate while unprocessed runs once; dispatch to field handlers; dispatch messages and statuses; dispatch user_preferences; unknown field ignored and completed; a failing handler fails the message; every dispatch target resolves. Lease, backoff and sweeper cases become SQS visibility and redrive: simulate 8 receives then DLQ with an alert naming the tenant",
+    "test_message_handler.py: only the opt-out case; the four greeting, menu and unknown-selection cases belong to the dropped flow engine and are not ported"
+  ],
+  "steps": [
+    "Run the start protocol from c:\\Dev-Drive\\Whatsapp-Broadcast-\\.agents\\tasks\\node-saas-run\\reduced\\context.json. Read context.json, the rules file, this spec and the TASK-02 to TASK-04 findings. Load skills aws-serverless and aws-sdk-js-v3-usage. Read plan 3.5, 3.6, 5.1 rows events.py and webhook.py, legacy-python/app/routers/webhook.py, app/services/events.py, tests/test_webhook.py, tests/test_events.py.",
+    "ROUTING in packages/services/src/webhookRouting.ts: for each `entry` and `change` find the account key (`value.metadata.phone_number_id` for messages, else `entry.id` as WABA id), look up `ROUTE#PN#<id>` or `ROUTE#WABA#<id>` through packages/db (one GetItem, 60 s per-container cache), unknown keys write a `UNR#` quarantine item (ids only, ttl 7 d) and a rate-limited operator alert, never dropped silently. Build one queue message per (body hash, entry index, account); split by `statuses[]` and `messages[]` groups into pieces under 200 KB; a single piece still over the limit is quarantined with reason `too_large`. Define the queue message envelope type in packages/services.",
+    "RECEIVER apps/webhook/src/handler.ts (pure function with injected deps: app secrets reader, verify token reader, router, queue sender, clock, logger) and src/lambda.ts (Function URL adapter: raw body bytes from `body` and `isBase64Encoded`). GET: compare `hub.verify_token` in constant time, echo `hub.challenge`; failures 403; missing parameters 400. POST: HMAC-SHA256 over the raw bytes against the app secret(s) read from SSM through the security SSM reader (cached, refreshed every 5 minutes); mismatch 403; ALLOW_UNSIGNED_WEBHOOKS honoured only when no secret is set and refused when STAGE=pilot; parse JSON only after the check; invalid JSON acknowledged with 200 and not stored; send with SQS SendMessageBatch (`@aws-sdk/client-sqs`, region ap-south-1); return 503 only when the queue write fails so Meta retries; no DynamoDB writes on the hot path except the quarantine item; logs carry ids and counts only, never body, names, numbers or text.",
+    "EVENTS apps/events/src/handler.ts, dispatch.ts, lambda.ts: SQS batch handler returning `batchItemFailures`; each message runs inside a TenantContext built from the routed tenant and account (the tenant is never read from the payload body); dispatch table by `change.field`: `messages`: `value.statuses` goes to the TASK-04 status service (collapse same-wamid statuses within a batch first); `value.messages` of type text or button goes to packages/services/src/inboundOptOut.ts which detects the opt-out keywords (tenant list, exact match) and calls applyOptOut from TASK-03 (exactly one confirmation message through the send path; the dedupe marker `DD#<eventHash>` makes a re-delivered STOP a no-op); all other message types are acknowledged and ignored; BSUID-only senders resolve through the alias item and an unknown sender is ignored without error; `user_preferences` goes to handleUserPreferences; every other field is acknowledged and ignored with a log line naming only the field. Status callback data naming another tenant than the routed one is rejected (counted, not written). A failing handler returns the message id in batchItemFailures. Add workspace deps (core, meta, db, security, services; devDependencies testing, fake-meta) and @aws-sdk/client-sqs to apps/webhook only.",
+    "Tests in apps/webhook/test, apps/events/test and packages/services/test: port the cases listed; entries for tenants A and B and an unknown account in one body: each reaches only its tenant, unknown is quarantined; callback data naming B inside a status routed to A is rejected; STOP from A's customer leaves the same number in B unsuppressed; payload over 200 KB is split; queue failure returns 503; a failing handler is retried and after 8 simulated receives lands in the DLQ with an alert; signed fixtures generated by createFakeMeta replay through webhook, an in-memory queue, events and the test adapter and assert the final state (status chain updates the recipient, STOP creates a suppression and one confirmation).",
+    "Demo `demo:webhook` in packages/testing/scripts/webhook-demo.ts (script in packages/testing/package.json): the fixtures above end to end; prints the recipient's final status and the suppression. No server left running.",
+    "Run `pnpm --filter @wbsaas/webhook test`, `pnpm --filter @wbsaas/events test`, `pnpm --filter @wbsaas/services test`, typechecks, `pnpm --filter @wbsaas/testing demo:webhook`, `pnpm check`, `pnpm secrets:scan`, `pnpm audit --audit-level=high`. Commit `feat(webhook,events): signed receiver, per-tenant routing, status and STOP handling (Task 5)`.",
+    "Run the finish protocol from context.json and update the progress table row for new Task 5. After this task the workflow runs the review loop; leave findings complete (what was verified, what was not)."
+  ],
+  "acceptance_criteria": [
+    "GET verification and POST signature rules behave as test_webhook.py (invalid signature 403, unsigned refused with a secret set or STAGE=pilot, queue failure 503, invalid JSON 200 not stored)",
+    "A body with entries for A, B and an unknown account reaches only the right tenants; unknown goes to quarantine with an alert (tested)",
+    "A delivered status through webhook, queue and events updates the recipient exactly once; a duplicate or out-of-order status does not lower it (tested)",
+    "STOP from a customer of tenant A creates a suppression and one confirmation in A only; a re-delivered STOP does nothing new (tested)",
+    "A failing handler reaches the DLQ after 8 simulated receives with an alert naming the tenant (tested)",
+    "No body, phone number or message text appears in any log line (test with the log redaction snapshot)",
+    "`pnpm check` green in node-saas after the merge"
+  ],
+  "verification": [
+    "pnpm --filter @wbsaas/webhook test",
+    "pnpm --filter @wbsaas/events test",
+    "pnpm --filter @wbsaas/services test",
+    "pnpm --filter @wbsaas/testing demo:webhook",
+    "pnpm check",
+    "pnpm secrets:scan",
+    "pnpm audit --audit-level=high"
+  ],
+  "demo": "demo:webhook: signed fixtures from fake Meta through the handler, queue, events and test adapter; delivered status applied; STOP creates the suppression. Deploy and the Function URL curl happen in TASK-09 after the user's yes.",
+  "pause_points": [],
+  "status": "pending",
+  "blocked_reason": null,
+  "findings": []
+}

@@ -1,0 +1,59 @@
+{
+  "id": "TASK-07",
+  "new_task": 7,
+  "title": "CDK infrastructure for all of the above (offline synth only)",
+  "old_tasks": [5, "log retention from 30"],
+  "type": "feat",
+  "description": "CDK app with stacks wbsaas-data, wbsaas-messaging, wbsaas-auth and wbsaas-compute, safety rails in code, least-privilege IAM per Lambda, esbuild bundle scripts for the four Lambdas, and the owner-run scripts put-params and deploy (written, only ever run with --dry-run here). OFFLINE SYNTH ONLY: no aws command, no cdk bootstrap, no cdk diff, no cdk deploy. All bootstrap, deploy and resource creation belong to TASK-09 behind the user's yes. The Amplify role stack is also TASK-09.",
+  "depends_on": ["TASK-01", "TASK-04", "TASK-05", "TASK-06"],
+  "reused_feat_files": [
+    {
+      "file": "c:\\Dev-Drive\\Whatsapp-Broadcast-\\.agents\\tasks\\node-saas-run\\task-node-saas-batch1\\features\\FEAT-005.json",
+      "use": "Old Task 5 CDK infra v1.",
+      "steps_apply": ["1 (read rules sections 1 and 2, plan 3.1, 3.8, 4.1, 4.5, 10, schema.ts)", "2 (CDK deps; offline synth through a node script, placeholder account from env)", "3 (bin/app.ts, guards Aspect, data and messaging stacks, least-privilege roles, log retention 7 days) with the changes below", "4 (put-params.ts and deploy.ts written, only --dry-run)", "5 (package scripts and assertion tests)", "6 (cost guard)", "7 (run and commit)"],
+      "steps_dropped": ["8 (merge protocol: use the finish protocol of context.json)", "history queue", "`es-config-id` SSM parameter", "any Embedded Signup or coexistence parameter"]
+    }
+  ],
+  "skills": ["aws-cdk", "aws-cloudformation", "aws-iam", "cost-regression-check", "aws-auth", "aws-serverless"],
+  "owned_paths": [
+    "infra/** (bin/app.ts, lib/guards.ts, lib/{data,messaging,auth,compute}-stack.ts, scripts/{synth,put-params,deploy}.ts, tests)",
+    "apps/{webhook,events,api,worker}/package.json (add an esbuild `build` script writing dist/handler.mjs) and apps/*/esbuild config if needed",
+    "pnpm-workspace.yaml (catalog: aws-cdk-lib, constructs, aws-cdk, esbuild)",
+    "root .gitignore only if dist or cdk.out are not already ignored (they are)"
+  ],
+  "python_tests_to_port": [],
+  "steps": [
+    "Run the start protocol from c:\\Dev-Drive\\Whatsapp-Broadcast-\\.agents\\tasks\\node-saas-run\\reduced\\context.json. Read context.json, the rules file sections 1 and 2 again, this spec and the TASK-01 to TASK-06 findings. Load skills aws-cdk, aws-cloudformation, aws-iam, cost-regression-check, aws-auth and aws-serverless. Read plan 3.1, 3.3, 3.5 to 3.8, 4.1, 4.5, section 10 (cost table), packages/db/src/schema.ts, infra/src/index.ts and the four Lambda entry points (apps/webhook/src/lambda.ts, apps/events/src/lambda.ts, apps/api/src/handler.ts, apps/worker/src/handler.ts).",
+    "DEPENDENCIES: add aws-cdk-lib, constructs, the `aws-cdk` CLI and `esbuild` as devDependencies (catalog entries; license and `pnpm audit --audit-level=high` check). infra imports only @wbsaas/core and @wbsaas/db (use `@wbsaas/db/schema` for the table definition). Do not run `cdk` for anything. Synth runs offline through `infra/scripts/synth.ts`, which builds the app and calls `app.synth()` with the account from env WBSAAS_ACCOUNT_ID (tests use 000000000000) and region ap-south-1.",
+    "LAMBDA BUNDLES: add to each of apps/webhook, apps/events, apps/api, apps/worker a `build` script that runs esbuild (platform node, target node24, format esm, bundle, output dist/handler.mjs, sourcemap off, minify off; do not mark @aws-sdk/* external so the bundle is self-contained) and replaces the placeholder. dist is already gitignored. infra resolves code with `Code.fromAsset(<repo>/apps/<name>/dist)`; tests use a fixture directory (infra/test/fixtures/lambda) so they do not need a prior build. Run each build once to confirm it produces dist/handler.mjs.",
+    "INFRA CODE: infra/bin/app.ts (fails unless the account comes from env and the region equals ap-south-1; no fromLookup or any context lookup; synthesizer qualifier `wbsaas`; termination protection on every stack; common tags project=wbsaas, app=wbsaas, env=pilot, owner=ameyk, managed-by=cdk), infra/lib/guards.ts (an Aspect that fails synth when a physical resource name lacks the `wbsaas` prefix or the required tags are missing, and a hard-coded forbidden-type list), lib/data-stack.ts (`wbsaas-data`: table `wbsaas-pilot-main` built from the shared schema, pk and sk strings, provisioned 22 RCU and 22 WCU, Standard class, TTL attribute, no GSI, no stream, no auto scaling, no PITR, deletion protection on, RemovalPolicy.RETAIN), lib/messaging-stack.ts (`wbsaas-messaging`: events queue and DLQ with 14 day retention, redrive after maxReceiveCount 8, SSE-SQS, no KMS CMK; no history queue), lib/auth-stack.ts (`wbsaas-auth`: Cognito user pool, Essentials feature plan if free for this use (verify with the aws-auth skill and the AWS pricing page via web_fetch; if it would cost money send_message warning and stop), no self sign-up, optional TOTP MFA, Cognito default email sender only, managed login prefix domain `wbsaas-<last 6 digits of the account id>`, app client with PKCE and no client secret, callback and logout URLs as stack props (placeholders until the Amplify URL exists in TASK-09), RETAIN on the pool), lib/compute-stack.ts (`wbsaas-compute`: four Lambdas `wbsaas-pilot-{webhook,events,api,worker}` nodejs24.x arm64 with minimal memory (webhook 256 MB / 10 s, events 256 MB / 60 s, api 256 MB / 29 s, worker 512 MB / 15 min), explicit LogGroup resources with 7 day retention (no LogRetention custom resource), Function URLs with AuthType NONE only for webhook and api, SQS event source mapping on the events queue (batch 10, ReportBatchItemFailures, MaximumConcurrency 5), EventBridge Scheduler: worker tick every 1 minute, maintenance every 5 minutes, hourly and daily jobs, each with a scheduler role allowed to invoke only the worker function; environment variables hold names and ids only (STAGE=pilot, TABLE_NAME, QUEUE_URL, region, Cognito ids), never secrets). Reserved concurrency is not set.",
+    "IAM least privilege per Lambda (no wildcard Resource on app roles except where AWS requires and documented in a comment): webhook: dynamodb GetItem and PutItem on the table ARN, sqs SendMessage on the queue ARN, ssm GetParameter on `/wbsaas/pilot/meta/app-secret` and `/wbsaas/pilot/meta/verify-token` ARNs; events: dynamodb GetItem, PutItem, UpdateItem, DeleteItem, Query, BatchGetItem, BatchWriteItem on the table ARN, sqs receive and delete actions on the queue, ssm GetParameter on vault master, meta app-secret and ops params; api: dynamodb as events, ssm GetParameter on vault master, proxy shared secret, meta app-id and app-secret, ops/outbound-enabled; worker: dynamodb as events, ssm GetParameter on vault master, ops params. Each role gets logs:CreateLogStream and logs:PutLogEvents only on its own log group ARN (do not attach AWSLambdaBasicExecutionRole: it uses a wildcard). SSM parameter ARNs are exact names, built from one constant list shared with put-params.ts: SecureString /wbsaas/pilot/meta/app-id, app-secret, verify-token, /wbsaas/pilot/vault/master-v1, /wbsaas/pilot/proxy/shared-secret, /wbsaas/pilot/ops/alert-webhook, and String /wbsaas/pilot/ops/outbound-enabled (initial value `false`). The Cognito admin permission is NOT given to any Lambda (create-tenant is operator-run).",
+    "SCRIPTS: infra/scripts/put-params.ts (owner-run; uses `aws ssm put-parameter --region ap-south-1 --type SecureString` for the secrets and `--type String` for outbound-enabled; `--dry-run` prints the commands with placeholders; reads secret values from the file given by `--env-file` (the real file is c:\\Dev-Drive\\Whatsapp-Broadcast-\\.secrets\\meta.env in the MAIN checkout, not in the worktrees; read it, never edit or print it; keys META_APP_ID, META_APP_SECRET, META_WEBHOOK_VERIFY_TOKEN, OPS_ALERT_WEBHOOK_URL (optional, skipped when empty); ignore META_ES_CONFIG_ID, Embedded Signup is not built) or from stdin, generates the vault master key and proxy secret with node:crypto, never prints a value; refuses any other region or a name outside /wbsaas/pilot/) and infra/scripts/deploy.ts (for named stacks only: runs `cdk diff`, prints it, aborts if the diff mentions anything not named wbsaas*, waits for typed confirmation, deploys by explicit stack name, never a wildcard; `--dry-run` only prints the commands; refuses without the account from env). Write both; run them ONLY with --dry-run; tests never call AWS.",
+    "TESTS (vitest with aws-cdk-lib/assertions) in infra/test: name prefix and tags on every resource, region guard throws for another region, capacity 22/22, no GSI, RETAIN, deletion protection, DLQ retention and redrive 8, SSE enabled, TTL attribute, log retention 7 days on every group, no wildcard Resource in any app IAM policy, no KMS key, Function URLs only on webhook and api, event source mapping settings, scheduler rate expressions, exact SSM ARNs, synth makes no network call (run with network disabled via a stubbed `fetch` and dns guard, or assert no context lookup keys in cdk.context.json), and the COST GUARD: a test that fails when a synthesized resource type is outside an allow-list (DynamoDB Table, SQS Queue, Lambda Function and Url and EventSourceMapping and Permission, IAM Role and Policy, Logs LogGroup, Scheduler Schedule and ScheduleGroup, Cognito UserPool and UserPoolClient and UserPoolDomain) or when a Custom:: resource appears; also a list of forbidden types (NAT, VPC, ApiGateway, CloudFront, SES, SecretsManager, CloudWatch Alarm, KMS Key, DynamoDB GSI, Kinesis, Streams). Add `synth` and keep `test` in infra/package.json; cdk.out stays gitignored (check `git status`).",
+    "Run `pnpm --filter @wbsaas/infra test`, `pnpm --filter @wbsaas/infra typecheck`, `pnpm build` (esbuild bundles), `pnpm --filter @wbsaas/infra synth` (prints the four stacks), `pnpm check`, `pnpm audit --audit-level=high`, `pnpm secrets:scan`, and the two scripts with `--dry-run`. Commit `feat(infra): wbsaas data, messaging, auth and compute stacks with safety rails (Task 7)` and `chore(apps): esbuild bundle scripts for the four Lambdas (Task 7)`. Check `git status` shows no cdk.out or dist.",
+    "Run the finish protocol from context.json and update the progress table row for new Task 7 with 'offline synth only, nothing deployed, no aws command run'."
+  ],
+  "acceptance_criteria": [
+    "`pnpm --filter @wbsaas/infra synth` prints wbsaas-data, wbsaas-messaging, wbsaas-auth and wbsaas-compute with no AWS API call",
+    "Assertion tests prove the wbsaas prefix, tags, ap-south-1 guard, 22/22 provisioned capacity, no GSI, RETAIN, DLQ redrive 8, 7 day logs, exact-ARN IAM with no wildcard, and the cost guard allow-list",
+    "No `aws` or `cdk bootstrap|diff|deploy` command was run; put-params and deploy ran only with --dry-run; no stack deployed",
+    "Each of the four apps builds a dist/handler.mjs with `pnpm build`",
+    "The Cognito tier choice and its free-limit evidence are recorded in findings (or the task stopped with a warning)",
+    "`pnpm check` green in node-saas after the merge"
+  ],
+  "verification": [
+    "pnpm --filter @wbsaas/infra test",
+    "pnpm --filter @wbsaas/infra synth",
+    "pnpm build",
+    "pnpm check",
+    "pnpm audit --audit-level=high",
+    "pnpm secrets:scan"
+  ],
+  "demo": "`pnpm --filter @wbsaas/infra synth` prints the four stacks; put-params and deploy --dry-run print their commands.",
+  "pause_points": [
+    "send_message warning and stop only if the Cognito user pool tier chosen would cost money, or if any step would need an aws command or a billable resource outside the cost-guard allow-list (rules 1.7 and section 2)"
+  ],
+  "status": "pending",
+  "blocked_reason": null,
+  "findings": []
+}

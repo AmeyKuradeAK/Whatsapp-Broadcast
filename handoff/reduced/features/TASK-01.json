@@ -1,0 +1,91 @@
+{
+  "id": "TASK-01",
+  "new_task": 1,
+  "title": "Foundation: core, security, data layer (remaining: security and db)",
+  "old_tasks": [2, 3, 6],
+  "type": "feat",
+  "description": "New Task 1 merges old Tasks 2 (core), 6 (security) and 3 (db). Old Task 2 is DONE by feat-001 (node-saas-wave1 791b5af, merged into node-saas as d66cd7e; core 153 tests pass). This spec covers only what is left: old Task 6 security (reuse FEAT-002) then old Task 3 DynamoDB data layer and test harness (reuse FEAT-003). Do not touch packages/core except to read it.",
+  "depends_on": ["feat-001 (merged)"],
+  "reused_feat_files": [
+    {
+      "file": "c:\\Dev-Drive\\Whatsapp-Broadcast-\\.agents\\tasks\\node-saas-run\\task-node-saas-batch1\\features\\FEAT-001.json",
+      "use": "Already completed. Read its findings (API notes for core) before coding; do not redo.",
+      "steps_apply": [],
+      "steps_dropped": ["all (done)"]
+    },
+    {
+      "file": "c:\\Dev-Drive\\Whatsapp-Broadcast-\\.agents\\tasks\\node-saas-run\\task-node-saas-batch1\\features\\FEAT-002.json",
+      "use": "Old Task 6 security.",
+      "steps_apply": ["2 (read Python config, logger, tests; defaults list)", "3 (zod config, vault, session, hmac, log)", "4 (tests incl. docs.test.ts)", "5 (vault-demo script)", "6 (run and commit)"],
+      "steps_dropped": ["1 (worktree and merge wording: use this spec's start protocol)", "7 (merge protocol and progress row: use this spec's finish protocol)", "any Meta Embedded Signup setting (es-config-id) and the coexistence 20-mps cap in the config"]
+    },
+    {
+      "file": "c:\\Dev-Drive\\Whatsapp-Broadcast-\\.agents\\tasks\\node-saas-run\\task-node-saas-batch1\\features\\FEAT-003.json",
+      "use": "Old Task 3 db and test harness.",
+      "steps_apply": ["2 (probe dynalite, else memory adapter)", "3 (db files)", "4 (testing ddb.ts, real-AWS tests skipped)", "5 (tests)", "6 (demo, but placed in packages/testing/scripts per the dependency rule)", "7 (run and commit)"],
+      "steps_dropped": ["1 (worktree wording)", "8 (merge protocol and progress row: use this spec's finish protocol)", "key families and entity schemas for flows, onboarding sessions, history chunks, inbound messages (M#) and invites"]
+    }
+  ],
+  "skills": ["aws-security", "aws-iam", "aws-database", "aws-sdk-js-v3-usage"],
+  "owned_paths": [
+    "packages/security/**",
+    "packages/db/**",
+    "packages/testing/src/{ddb,memoryDdb}.ts, packages/testing/package.json, packages/testing/scripts/db-demo.ts",
+    ".env.example (env listing only), README.md (env section only)",
+    "pnpm-workspace.yaml (catalog additions only)"
+  ],
+  "python_tests_to_port": ["test_config.py (7)", "test_env_docs.py (4)", "test_database.py (20; intent: unique guards, TTL filter, lease claim/complete/release, status update by rank)"],
+  "steps": [
+    "Run the start protocol from c:\\Dev-Drive\\Whatsapp-Broadcast-\\.agents\\tasks\\node-saas-run\\reduced\\context.json (worktree_protocol.start_protocol). Read context.json, the rules file and this spec first. Load skills aws-security, aws-iam, aws-database and aws-sdk-js-v3-usage with load_resource.",
+    "SECURITY (FEAT-002 steps 2 to 6). Read legacy-python/app/config.py, legacy-python/tests/test_config.py, test_env_docs.py, legacy-python/app/utils/logger.py, plan 5.1 rows config and logger, plan 6.4 (vault) and 3.7 (session). Add `zod` to packages/security (license and audit check). Create packages/security/src/{config,vault,session,hmac,log}.ts and export them from src/index.ts keeping packageName; security imports only @wbsaas/core (add \"@wbsaas/core\": \"workspace:*\"). config.ts: app-level values only; Python defaults kept (OPT_OUT_KEYWORDS, SEND_RATE_PER_SECOND=5, PER_RECIPIENT_MIN_INTERVAL_SECONDS=6, DAILY_LIMIT_FALLBACK=250, DAILY_LIMIT_SAFETY_MARGIN=0.8, window 09:00-21:00 Asia/Kolkata, SENDING_LEASE_SECONDS=120, UNKNOWN_RECONCILE_MINUTES=60, BLOCK_MARKETING_TO_US_NUMBERS=true, OUTBOUND_ENABLED=false, Graph API version v27.0 re-verified in TASK-02); STAGE; ALLOW_UNSIGNED_WEBHOOKS refused when STAGE=pilot; zero tenants valid; the platform kill switch is read through an injected `PlatformSettings` reader (SSM String parameter /wbsaas/pilot/ops/outbound-enabled, 60 s cache) so the worker can use it in TASK-04. vault.ts: AES-256-GCM, HKDF-SHA256 per tenant (salt tenantId, info 'wa-token-v1'), AAD `tenantId|accountId|keyVersion`, key versions and re-encrypt, KeyProvider interface with an SSM-backed provider (/wbsaas/pilot/vault/master-v1) and LocalDevKeyProvider refused when STAGE=pilot. session.ts: 256-bit random session ids, HMAC cookie signing, CSRF token. hmac.ts: constant-time compare, webhook signature verify over raw bytes. log.ts: structured JSON, AsyncLocalStorage-bound tenantId, accountId, requestId, redaction of tokens, phone numbers and message text.",
+    "SECURITY SSM reader: add packages/security/src/ssm.ts with `createSsmParamReader(client)` over an injected minimal interface (`send` with GetParameter and WithDecryption), 5 minute cache; add `@aws-sdk/client-ssm` as a dependency for the real client factory only (region fixed to ap-south-1, never taken from the default env). Tests use a fake `send`; no AWS call.",
+    "SECURITY tests in packages/security (next to src or test/): tamper tests (flip a byte, change AAD), cross-tenant decrypt fails, key rotation, redaction snapshots, constant-time compare, session HMAC and CSRF, config defaults and validation (port test_config.py), docs.test.ts (port test_env_docs.py idea: every env var read in packages/*/src and apps/*/src is listed in .env.example and in the README env section; create .env.example and the README env section if absent; names only, never values), STAGE=pilot refusals. Demo packages/security/scripts/vault-demo.ts with script `demo:vault` (imports only security and core).",
+    "Run `pnpm --filter @wbsaas/security test`, `pnpm --filter @wbsaas/security typecheck`, `pnpm --filter @wbsaas/security demo:vault`, `pnpm check`, `pnpm secrets:scan`, `pnpm audit --audit-level=high`. Commit `feat(security): config, vault, session crypto, log redaction (Task 1)`.",
+    "DB (FEAT-003 steps 2 to 7). Read plan 4.1 to 4.7, 5.1 row database.py, legacy-python/app/services/database.py and tests/test_database.py. Decide the test engine with evidence: add `dynalite` as a devDependency of packages/testing only, write one throwaway probe test for conditional writes (attribute_not_exists), UpdateItem with update expressions, TransactWriteItems and ReturnConsumedCapacity, record the result in findings, remove the probe. Timebox it. If any capability is missing, or `pnpm audit --audit-level=high` flags dynalite or its tree, write packages/testing/src/memoryDdb.ts instead: an in-memory adapter behind the same small interface packages/db uses, with expression evaluation for the subset db uses, TTL handling, and a consumed-capacity estimator (1 WU per 1 KB write, 0.5 RCU per 4 KB eventually consistent read; document it) plus a fidelity test.",
+    "DB code: packages/db/src/{platformDb,tenantContext,tenantRepo,keys,entities,capacity,leases,schema}.ts exported from src/index.ts (keep packageName); db imports only @wbsaas/core. platformDb.ts is the ONLY file importing @aws-sdk/lib-dynamodb and @aws-sdk/client-dynamodb (pin via the catalog; default region ap-south-1 for real clients, never the env default). tenantContext.ts (AsyncLocalStorage, NoTenantContext error). tenantRepo.ts (keys built from the context, get/put/update/query/delete, forced `ttl > now` filter, attribute_not_exists and condition helpers, typed ConditionalCheckFailed errors, transaction helper, batch get/write with unprocessed-item retry and jittered backoff, rank-conditional status update helper). keys.ts and entities.ts (zod, fields `v` and `t`) for the in-scope key families only: tenant, tenant listing, user, membership, member list, session, account, ROUTE#PN and ROUTE#WABA, template, contact, BSUID alias, campaign, recipient, retry queue, ACTIVE, lease, budget buckets and unique markers, dedupe marker, suppression log, notification, audit, unrouted event. capacity.ts (sums ConsumedCapacity, per-operation tally, in-process WU limiter). leases.ts (acquire, renew, release). schema.ts (table `wbsaas-pilot-main`: pk/sk strings, ttl attribute, provisioned 22/22, Standard class, no GSI, shared by CDK and the harness). Add a `./schema` subpath export to packages/db/package.json (\"exports\": {\".\": \"./src/index.ts\", \"./schema\": \"./src/schema.ts\"}) so infra can import the table definition without the SDK.",
+    "DB harness: packages/testing/src/ddb.ts exports `createTestDdb()` (isolated table per test file from schema.ts, returns the injectable client) using the chosen engine; add \"@wbsaas/db\" and \"@wbsaas/core\" workspace deps to packages/testing. Real-AWS tests under packages/db/test/aws/ against table `wbsaas-test` use `describe.skipIf(!process.env.WBSAAS_REAL_AWS_TESTS)`; do NOT create the table and run no aws command.",
+    "DB tests: every key builder; ConditionalCheckFailed maps to typed errors; TTL filter; two concurrent lease acquirers (exactly one wins) plus steal after expiry and renew; NoTenantContext thrown; capacity tally; a pk that does not carry the active tenant is rejected; rank-conditional status update never lowers a status; the dependency checker still fails a deliberate bad DynamoDB import (reuse tools/repo-checks tests, do not weaken them). Port the intent of test_database.py (20).",
+    "DB demo: packages/testing/scripts/db-demo.ts with script `demo:db` in packages/testing/package.json: writes a tenant item against the test engine, reads it back, prints consumed WU. (Demo lives in testing because it imports @wbsaas/db and the harness; see context.json dependency_rule.test_support_gotcha.)",
+    "Run `pnpm --filter @wbsaas/db test`, `pnpm --filter @wbsaas/testing test`, typecheck of both, `pnpm --filter @wbsaas/testing demo:db`, `pnpm check`, `pnpm secrets:scan`, `pnpm audit --audit-level=high`. Commit `feat(db): tenant-scoped DynamoDB layer and test harness (Task 1)`.",
+    "Run the finish protocol from context.json (merge into node-saas, pnpm install, pnpm check, update this file's status and findings and the progress table row for new Task 1: mark security and db done, record engine choice and the dynalite probe result)."
+  ],
+  "acceptance_criteria": [
+    "`pnpm --filter @wbsaas/security test` passes including tamper, cross-tenant decrypt, rotation, redaction and STAGE=pilot refusal tests",
+    "`pnpm --filter @wbsaas/security demo:vault` prints that tenant B cannot decrypt tenant A's token and prints no secret",
+    "`pnpm --filter @wbsaas/db test` passes including the concurrent lease race (exactly one winner), TTL filter and typed condition errors",
+    "`pnpm --filter @wbsaas/testing demo:db` prints the consumed WU of one write",
+    "Only packages/db imports DynamoDB SDK clients; `pnpm lint` (dependency rule) is green",
+    "The dynalite probe result and the chosen engine are recorded in findings and documented in packages/testing",
+    "packages/db exports `./schema`; no aws command was run; no `wbsaas-test` table was created; real-AWS tests are skipped by default",
+    "`pnpm check` green in node-saas after the merge; core still reports 153 passing tests"
+  ],
+  "verification": [
+    "pnpm --filter @wbsaas/security test",
+    "pnpm --filter @wbsaas/db test",
+    "pnpm --filter @wbsaas/testing test",
+    "pnpm --filter @wbsaas/core test",
+    "pnpm check",
+    "pnpm secrets:scan",
+    "pnpm audit --audit-level=high"
+  ],
+  "demo": "demo:vault (tenant B cannot decrypt) and demo:db (write, read back, consumed WU).",
+  "pause_points": [],
+  "status": "completed",
+  "blocked_reason": null,
+  "findings": [
+    "Commits on node-saas-wave1: 565c9a3 feat(security): config, vault, session crypto, log redaction (Task 1) (message amended once for accurate check lines, tree unchanged); ccb5107 feat(db): tenant-scoped DynamoDB layer and test harness (Task 1). Merged --no-ff into node-saas as 960c732. node-saas head 960c732, worktree clean, nothing pushed.",
+    "Tests at 960c732 (turbo run typecheck test --force: 34 tasks, 0 cached, all successful; pnpm lint ok incl. dependency rule; pnpm secrets:scan ok, 228 files): security 7 files / 68 passed; db 10 files / 63 passed / 1 skipped (real AWS, WBSAAS_REAL_AWS_TESTS unset); testing 2 files / 17 passed; core 7 files / 153 passed (unchanged); repo-checks 13 passed. pnpm audit --audit-level=high: no known vulnerabilities.",
+    "Demos: pnpm --filter @wbsaas/security demo:vault prints tenant B refused (DECRYPT_FAILED), no secret. pnpm --filter @wbsaas/testing demo:db writes one tenant item, reads it back, prints 1 WU consumed.",
+    "DynamoDB engine decision (probe on 2026-12-24, run in a temp folder outside the repo, deleted after): dynalite 4.0.0 passed CreateTable, conditional put (ConditionalCheckFailedException), UpdateItem with SET/ADD and a condition, ReturnConsumedCapacity (total only), Query begins_with. TransactWriteItems answered UnknownOperationException. Install also pulls classic-level (native build), which pnpm 12 blocks by default (ERR_PNPM_IGNORED_BUILDS). Chosen engine: packages/testing/src/memoryDdb.ts (in-memory, same contract and SDK error names, expression subset, TTL, estimator). Documented in packages/testing/README.md.",
+    "Deviation: packages/testing does NOT depend on @wbsaas/db. db's tests import testing as a devDependency, so a testing-to-db dependency would make a turbo cycle. createTestDdb takes the table definition as an argument (pass MAIN_TABLE from @wbsaas/db/schema). The demo code lives in packages/db/test/demo/db-demo.ts; testing's demo:db script runs it.",
+    "Deviation: OUTBOUND_ENABLED is not an environment setting. Plan 5.1 listed it with a default of false; the platform kill switch is the SSM String parameter /wbsaas/pilot/ops/outbound-enabled read by createPlatformSettings (fail closed, 60 s cache). A caller that passes an SSM reader to createPlatformSettings must build it with ttlMs 0, because the kill switch caches for 60 s itself.",
+    "Deviation: AWS SDK catalog pin is 3.1195.0 (client-ssm, client-dynamodb, lib-dynamodb), not 3.1196.0. 3.1196.0 was 1 day old and tripped pnpm minimumReleaseAge, which would have needed an exclusion entry. zod 4.6.7 (MIT). No other new dependency; dynalite was tested in a temp folder only and is not a dependency.",
+    "Added beyond the spec file list: packages/db/src/{expressions,dataClient,errors,capacity}.ts, packages/testing/src/memoryExpressions.ts, packages/testing/README.md, packages/security/scripts/vault-demo.ts, .env.example, README Environment section. tools/repo-checks was not changed; its existing DynamoDB-import test still passes.",
+    "Security specifics for later tasks: SSM_PARAMETERS in packages/security/src/config.ts holds every parameter name. loadStartupSecrets(reader) refuses to start when the Meta app id, app secret or verify token is missing (names only). createVault(new SsmKeyProvider(reader)) reads /wbsaas/pilot/vault/master-v1, which must hold base64 of 32 random bytes (TASK-09 put-params must store it that way). LocalDevKeyProvider throws when STAGE=pilot. verifyMetaSignature(appSecret, rawBody, header) checks X-Hub-Signature-256 over the raw bytes. createLogger with withLogContext redacts token, secret, session, cookie, csrf, nonce and ciphertext fields, message text fields, E.164 numbers (keeps the last 4 digits) and EAA access tokens.",
+    "Data layer API for later tasks: createDb(client, { table, clock }) returns db.tenant(ctx) and db.platform(). Tenant repo keys must be under T#<tid> or its sub-partitions, otherwise KeyScopeError. Platform repo allows USER#, SESS#, ROUTE#, LEASE#, ACTIVE and PLATFORM only. tenantKeys and platformKeys build every in-scope key family. Reads filter ttl <= now. put and transact puts validate against parseEntity (zod, v and t); partial update() is not schema-validated. setRanked(key, rank, fields) is the rank-conditional status write (returns false when not applied). acquireLease, renewLease and releaseLease are conditional writes; lease scopes are ACC#<id> or JOB#<name>. Errors: ConditionFailedError (operation), TransactionConditionFailedError (index), KeyScopeError, ItemValidationError (field names only), StorageError (throttled or unprocessed after 6 tries). Repo get is strongly consistent by default.",
+    "Real-AWS tests (packages/db/test/aws, skipped by default) need table wbsaas-test with TEST_TABLE (3 RCU / 3 WCU, pk/sk, ttl, Standard, no deletion protection) and WBSAAS_REAL_AWS_TESTS=1. This task created no table and ran no aws command. TASK-07 writes the CDK definitions; the table is created only in TASK-09 after the user's yes.",
+    "Meta doc check (developers.facebook.com webhooks getting-started, fetched 2026-12-24): the X-Hub-Signature-256 contract is unchanged (sha256= plus HMAC-SHA256 of the payload with the app secret; verify before parsing). Drift to act on in later tasks: Meta now documents optional mutual TLS for WhatsApp Business webhook subscriptions, using meta-outbound-api-ca-2025-12.pem; the older DigiCert CA expired 2026-04-15. A Lambda Function URL cannot check client certificates, so the signature check stays the main control; record the choice in TASK-05. Meta also retries failed deliveries for up to 36 hours, so TASK-05 needs deduplication. Graph API version v27.0 and held_for_quality_assessment were not re-verified here (TASK-02 owns them).",
+    "Not verified: no real DynamoDB call was made; the real-AWS tests are written and skipped. The in-memory engine is validated only by its own fidelity tests and by the repositories' tests that run on it.",
+    "AWS resources created: none. No aws command was run. No push, no PR, no origin remote used. .agents, .kiro and .secrets were not committed."
+  ]
+}

@@ -1,0 +1,41 @@
+# Node.js SaaS rewrite: progress
+
+Plan: `whatsapp-saas-node-plan.md` (36 tasks). Rules for agents: `node-saas-agent-rules.md`. Integration branch `node-saas` (worktree `.worktrees/node-saas`), from `main` ff40af7.
+Orchestration note: the `run_workflow` tool is not available in this session, so the work is dispatched as parallel sub-agent jobs (one per track), each in its own git worktree.
+
+## Pre-flight (2026-12-23)
+- AWS identity: root of account <aws-account-id>, plan PAID, 0 USD credits. CLI default region is us-east-1 (must always pass ap-south-1 explicitly).
+- Free-tier usage (read-only): no DynamoDB entries reported, so the 25/25 provisioned free tier looks unused. Lambda GB-seconds 451 of 400,000, requests 1,935 of 1,000,000. CloudWatch alarms 10 of 10 used (no new alarms).
+- Local: Node v26.13.1, npm 11.20.0, no pnpm, no corepack, no Docker, no Java.
+
+## Session handoff (crew agents stopped by the user, memory pressure)
+- DONE: Task 1 on branch `node-saas`, head `ce29a60`, clean, not pushed (pnpm 12.30.1 installed globally, TypeScript 7.1.2 pinned, 619 legacy Python tests still pass, `pnpm check` green). Phase 0 docs done: `.secrets/meta.env` (empty template for the user to fill), `.secrets/README.txt`, `.agents/tasks/meta-setup-checklist.md`.
+- INTERRUPTED before doing real work (the sub-agent runs were cancelled): worktrees/branches `node-saas-core` (Tasks 2 and 6, 4 uncommitted files, inspect before reuse), `node-saas-db` (Task 3, clean), `node-saas-fakemeta` (Task 4, clean), `node-saas-infra` (Task 5, 2 uncommitted files, inspect before reuse), `node-saas-web` (Task 21, clean). All branch from `ce29a60`. Treat them as not started; reuse or remove only with the user's yes.
+- NEXT: in the new session launch the workflow from this plan. Wave 1 in parallel: Tasks 2 then 6 (core, security), Task 3 (db), Task 4 (fake Meta), Task 5 (CDK, offline synth only), Task 21 (design brief and web shell). Then 7, 8, 9 and the rest in plan order. Agents must read `node-saas-agent-rules.md` first.
+- Nothing was created on AWS. No AWS Budget yet (needs the user's email). No push to any remote.
+
+## Reduced scope (user decision 2026-12-24, rules file section 0)
+The 36-task plan is cut to 9 tasks. Outbound only; clients connect WhatsApp by pasting their WhatsApp Business account ID and access token in the dashboard; Embedded Signup v5, Coexistence, flow engine and AI are not built. Region ap-south-1, AWS safety, cost-cap and git rules unchanged. Work runs strictly sequentially, one coder step per task, in worktree `.worktrees/node-saas-wave1`, merged into `node-saas` after each task; review loops follow Task 5 and Task 8.
+Plan and specs: `.agents/tasks/node-saas-run/reduced/plan.md`, `context.json`, `features/TASK-01.json` to `TASK-09.json`. The Session handoff paragraph above (parallel tracks, old wave worktrees) is superseded by this.
+
+## Task status
+Old plan task numbers are in the second column. Update your row when you finish (status, branch/head, tests).
+| New task | Old tasks | Status | Branch / head | Tests | Notes |
+|---|---|---|---|---|---|
+| 0 Bootstrap and legacy freeze | 1 | done | node-saas ce29a60 | 619 legacy Python tests pass; `pnpm check` green | Phase 0 docs (Meta checklist, `.secrets/meta.env` template in the main checkout) done |
+| 1 Foundation: core, security, data layer | 2, 6, 3 | done | node-saas-wave1 head ccb5107 (security 565c9a3, core 791b5af); merged --no-ff into node-saas as 960c732, node-saas head 960c732 (clean, not pushed) | node-saas after merge, fresh turbo run: 34 tasks ok. core 153 passed; security 68 passed (7 files); db 63 passed + 1 skipped real-AWS (10 files); testing 17 passed (2 files); repo-checks 13 passed. `pnpm check`, lint, secrets:scan green; audit high: none | Core: states, metaErrors, phone, privacy, clock, rateLimiter, ids, result. Security: config (SSM_PARAMETERS, startup secrets, platform kill switch with 60 s cache, fail closed), ssm reader, vault (AES-256-GCM, HKDF per tenant, AAD, rotation), hmac, session, log redaction. DB: createDb tenant/platform repos, keys, zod entities, expressions, capacity, leases, ./schema. Engine: dynalite 4.0.0 probe failed (no TransactWriteItems; native build blocked by pnpm 12), so packages/testing uses an in-memory engine (memoryDdb.ts). testing has no dependency on db to avoid a turbo cycle. Meta drift noted (optional mTLS for webhooks; CA replaced). Full findings: reduced/features/TASK-01.json. No AWS resources created. |
+| 2 Meta client and fake Meta server | 4, 7 | done | node-saas-wave1 head d8e5f0f (fake-meta fec2cb6, meta in d8e5f0f); merged --no-ff into node-saas as 8bb3859, node-saas head 8bb3859 (clean, not pushed) | node-saas after merge, `turbo run typecheck test --force`: 34 tasks ok. fake-meta 51 passed (3 files); meta 42 passed (3 files); testing 17 passed; core 153 unchanged. `pnpm lint` (dependency rule ok), secrets:scan ok (256 files), audit high: none | fake-meta: createFakeMeta on node:http, 9 of 12 Python fake cases, signed webhooks, injection of all 23 table codes, held switch. meta: client with throttle-only retry, token-free errors, appsecret_proof, 23 of 25 test_whatsapp.py cases (mark_as_read and raw upload out of scope), accountPaths with the WAAC switch, zod webhook schemas. Meta drift: held_for_quality_assessment is documented; dropped held messages arrive as 132015, not 135000; BSUID webhook fields are from_user_id and recipient_user_id. Full list: reduced/features/TASK-02.json findings. No AWS resources. |
+| 3 Tenants and users, contacts with consent and opt-out, templates | 8, 10, 11 | done | node-saas-wave1 head 1c7cb3e (commits 881ac71, 0b65b65, 633dbb9, 5b92308, 1c7cb3e); merged --no-ff into node-saas as 128d13a, node-saas head 128d13a (clean, not pushed) | node-saas after merge: `pnpm install`, `pnpm check` exit 0 (17 of 17 turbo tasks). core 188 passed; db 72 passed, 1 skipped (real AWS, unset); services 73 passed (6 files); testing 17; meta 42; fake-meta 51; security 68; repo-checks 13. `pnpm lint` ok (dependency rule ok). Demos demo:tenancy, demo:connect, demo:templates, demo:contacts exit 0. secrets:scan ok (296 files). pnpm audit not run (no third-party dependency added) | Tenancy repos and services, createTenant, roles, audit committed with each sensitive change, connect by paste (one transaction, token sealed before any write), templates (validation before Meta, sync per account, status alerts), contacts (HMAC key with a sealed per-tenant pepper, consent CSV import with attestation and 10 rows/s pacing), opt-out (exact keywords, one confirmation, user_preferences marketing only), suppression log. Invites, Team, template webhook events, image headers dropped. Meta drift: template endpoint shapes not re-verified (docs fetch returned a fragment). Full list: reduced/features/TASK-03.json findings. No AWS resources. |
+| 4 Sending: send path, campaigns, status and reporting, worker Lambda | 12, 13, 14, 15 | pending | | | reduced/features/TASK-04.json |
+| 5 Webhook receiver: delivery status and STOP / opt-out only | 9, part of 16 | pending | | | reduced/features/TASK-05.json. Review loop follows |
+| 6 API and Cognito sign-in | 17, 18, 19 | pending | | | reduced/features/TASK-06.json |
+| 7 CDK infrastructure (offline synth only) | 5, log retention from 30 | pending | | | reduced/features/TASK-07.json. No aws command |
+| 8 Dashboard (Next.js for Amplify Gen 3) | 21, 22, 23, 24 | pending | | | reduced/features/TASK-08.json. Two user pauses (design interview, look sign-off). Review loop follows |
+| 9 Deploy, tenant-isolation tests, live test with Meta test numbers | 28 (light), 32, 34 | pending | | | reduced/features/TASK-09.json. Every AWS action needs the user's yes |
+| dropped | 20, most of 16, 25, 26, 27, 29, most of 30, 31, 33, 35, 36 | not built | | | Embedded Signup v5, Coexistence, flows, AI, team, platform admin, Hindi, e2e/load, CLI, parity run, cutover |
+
+## Blocked on the user
+- AWS Budget (1.50 USD) needs an email address for notifications.
+- Meta values for `.secrets/meta.env` (see Meta setup checklist once written).
+- Domain and privacy policy for App Review: only needed for real clients later; not needed for the Task 9 live test with Meta test numbers.
+- Yes before Amplify production deploy and before any delete.

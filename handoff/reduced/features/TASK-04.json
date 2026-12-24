@@ -1,0 +1,73 @@
+{
+  "id": "TASK-04",
+  "new_task": 4,
+  "title": "Sending: send path, campaigns, status and reporting, worker Lambda",
+  "old_tasks": [12, 13, 14, 15],
+  "type": "feat",
+  "description": "Crash-safe template send with the consent gate, delivery status tracking and reporting, campaigns with a segment DSL, daily budget and recovery, and the fair worker Lambda. No batch 1 FEAT file exists for these; build from plan section 11 Tasks 12 to 15 and section 5.1 rows, cut as listed. Largest task: do it in four blocks (A send, B status and reporting, C campaigns, D worker), commit and run `pnpm check` after each block.",
+  "depends_on": ["TASK-01", "TASK-02", "TASK-03"],
+  "reused_feat_files": [
+    {
+      "file": "c:\\Dev-Drive\\Whatsapp-Broadcast-\\.agents\\tasks\\node-saas-run\\task-node-saas-batch1\\features\\FEAT-001.json",
+      "use": "Read only: findings list the core API (rateLimiter, states, metaErrors, ids) and the decisions that bind this task (budget in services, 135000, held_for_quality_assessment).",
+      "steps_apply": [],
+      "steps_dropped": ["all steps (done)"]
+    }
+  ],
+  "skills": ["aws-database", "aws-serverless", "aws-sdk-js-v3-usage"],
+  "owned_paths": [
+    "packages/core/src/{templatePayload,segment}.ts and tests",
+    "packages/services/src/{send,adminActions,status,accountEvents,reporting,alerts,campaigns,budget}.ts and tests",
+    "packages/db/src/campaignRepo.ts and any campaign, recipient, retry, ACTIVE, budget repo files",
+    "apps/worker/src/{handler,loop,maintenance}.ts and tests",
+    "packages/testing/scripts/{send,status,campaign,worker}-demo.ts and demo:* scripts"
+  ],
+  "python_tests_to_port": [
+    "test_outbound_payload.py (23)",
+    "test_outbound_send.py (23)",
+    "test_outbound_integration.py (1)",
+    "test_status.py (13)",
+    "test_account_events.py: parse_limit, circuit opens once and alerts once, circuit closes, limit change stored, new limit wins and unlimited, tier not set keeps stored limit, lower limit raises warning, sync reads limit and quality, red quality opens circuit and recovery closes it, recovery does not close an operator circuit (skip the webhook-field cases: capability update, account_update, account_alert)",
+    "test_reporting.py (3)",
+    "test_alerts.py (5)",
+    "test_campaigns.py (25)",
+    "test_rate_limiter.py budget half (moving 24 h budget, unique recipients, safety margin 0.8, fallback 250)",
+    "test_campaign_worker.py (35): main paths only: kill switch, circuit, deadline, send window, lease, graceful stop, per-account isolation; add fairness (new)"
+  ],
+  "steps": [
+    "Run the start protocol from c:\\Dev-Drive\\Whatsapp-Broadcast-\\.agents\\tasks\\node-saas-run\\reduced\\context.json. Read context.json, the rules file, this spec, and the TASK-01 to TASK-03 findings. Load skills aws-database, aws-serverless and aws-sdk-js-v3-usage. Read plan 3.6, 4.2 to 4.6, 5.1 rows outbound.py, status.py, account_events.py, reporting.py, alerts.py, campaigns.py, rate_limiter.py, campaign_worker.py, admin_actions.py, and plan 11 Tasks 12 to 15.",
+    "BLOCK A, send path. Create packages/core/src/templatePayload.ts (port build_components and build_template_payload: positional and named parameters, header text, quick reply and URL button parameters; `recipient` instead of `to` only for BSUID-only contacts, only if the TASK-02 docs check confirmed it) and packages/services/src/send.ts: checkEligibility (tenant active, service on, platform and tenant kill switches, account circuit closed, template APPROVED, consent for marketing, US marketing block, suppression and marketing block, per-recipient 6 s pacing, send window for marketing, daily budget); write the outbound intent (recipient `sending` plus lease) BEFORE the Graph call and the wamid after; classifier actions: suppress on 131050 and repeated 131026, defer 24 h on 131049 and 131066, circuit on 131048, 131042, 190, 368, template resync on 132001, template disabled on 131063/132007/132016, 131057 transient retry after 60 s; 135000 and 131064 open an ACCOUNT-scoped circuit with a tenant notification the owner can close (never a platform-wide stop); held_for_quality_assessment counts as accepted and is never resent (use what TASK-02 found about its real shape); biz_opaque_callback_data = `tid.cid.seq`. packages/services/src/adminActions.ts: sendTest with a per-tenant allowlist (refused while outbound is disabled or number not allowlisted), campaign spec validation, launchCampaign. Tests: port test_outbound_payload, test_outbound_send, test_outbound_integration; crash test (process dies after the intent write: the recipient becomes `unknown` and is never resent blindly); capacity test: claim, accept and contact update use at most 3 WU. Demo `demo:send` in packages/testing/scripts: test send via fake Meta, show items written and WU. Commit `feat(core,services): send path with consent gate and classifier actions (Task 4)`; run `pnpm check`.",
+    "BLOCK B, status, account state, reporting, alerts. packages/services/src/status.ts: update by callback-data key with the rank condition (core nextMessageStatus), reject a tenant in callback data that differs from the routed tenant, collapse status events for the same wamid within a batch to the highest rank, store pricing and error fields, resolve `unknown` recipients through callback data, apply the classifier to `failed`, counters by one ADD per campaign per batch. accountEvents.ts: openCircuit and closeCircuit (close needs owner role and writes an audit entry; a quality-recovery sync never closes an operator-opened circuit), parseLimit, `syncAccountState(account)` polling Graph for quality rating and messaging limit tier (replaces the webhook handlers), a lower limit raises a tenant notification. reporting.ts: counts by state, failures by Meta code with a plain-language reason, billable counts by category from pricing, replies not tracked (outbound only), cached 60 s into the campaign item. alerts.ts: never throws; tenant alerts as notification items, operator alerts to an optional webhook URL from SSM, tenant id on every alert. Tests: port test_status, test_account_events subset, test_reporting, test_alerts; out-of-order and duplicate delivery; a status storm of 30,000 events stays inside the WU budget with collapsing. Demo `demo:status`: replay a recorded chain (sent, delivered, read, plus a failed 131049) and print the campaign report. Commit `feat(services): status, account state, reporting, alerts (Task 4)`; run `pnpm check`.",
+    "BLOCK C, campaigns and budget. packages/core/src/segment.ts: validated segment DSL (tags, language, opt-in category, attribute equals and in, created range) compiled to an in-memory predicate and a DynamoDB filter; unknown operators, `tenantId` fields, huge arrays and `$` operators are rejected. packages/services/src/campaigns.ts and packages/db/src/campaignRepo.ts: createCampaign, enqueueAudience (idempotent: recipient key is the sequence plus the unique contact guard; batch writes at most 10 WU per second), dryRun (never calls Meta; exact counts and the first send time inside the window), start, pause, cancel with the ACTIVE item, claimBatch (Query from the cursor plus conditional claims with a lease, advance the cursor), markSendStarted, acceptRecipient, skip, fail, defer with a retry-queue item, requeue, markUnknown, recoverStaleLeases (`sending` past its lease becomes `unknown`), reconcileUnknown (60 minutes), promoteDueDeferred, finalizeCampaigns, report hook. packages/services/src/budget.ts: hourly buckets and unique-recipient markers, moving 24 h window, safety margin 0.8, fallback 250, reads the account messaging limit stored by syncAccountState. Tests: port test_campaigns (25) and the budget half of test_rate_limiter; concurrent claim race (two workers, no double send); moving-window property test against a brute-force model (overcount allowed, undercount never); DSL injection tests. Demo `demo:campaign`: 1,000-contact campaign, dry run prints counts, two simulated workers claim batches without duplicates. Commit `feat(core,services,db): campaigns, segment DSL and daily budget (Task 4)`; run `pnpm check`.",
+    "BLOCK D, worker Lambda. apps/worker/src/{handler,loop,maintenance}.ts (add workspace deps core, db, security, services, meta; devDependencies testing and fake-meta): `handler` accepts `{job:'tick'|'maintenance'|'hourly'|'daily'}`; tick: query ACTIVE, per account take the lease (conditional write on LEASE#ACC#<id> with leaseUntil 60 s renewed each loop), eligibility (tenant active, service on, platform kill switch from the injected PlatformSettings reader, tenant flag, circuit, window, budget, token present), deficit round robin with quantum 10 across accounts and campaigns, per-account token bucket (default 5 per second) and in-flight cap 4, global write limiter 14 WU per second, deadline 13 minutes, graceful stop when no account has work for two loops. Maintenance: stale-lease recovery, unknown reconciliation, deferred promotion, campaign finalization (5 minute); hourly syncAccountState per account. All dependencies (clock, sleep, db, meta client factory, settings reader, vault key provider) are injected so the loop runs in tests; the Lambda entry wires real clients (SSM reader from packages/security, token provider decrypts on demand and caches for a few minutes). The worker never runs without both kill switches on. Leave the placeholder `build` script in apps/worker/package.json; the esbuild bundle script is added in TASK-07. Tests: port test_campaign_worker main paths; fairness (A queues 10,000, B queues 10, B finishes within a bounded number of loop iterations independent of A's size); crash recovery; kill switch and circuit stop within one loop; deadline with a fake clock; at most 7.3 WU per message asserted on a 500-message run. Demo `demo:worker` in packages/testing/scripts: two tenants against fake Meta, B's small campaign finishes while A's large one continues, print per-tenant sent counts over time. Commit `feat(worker): campaign worker Lambda and maintenance (Task 4)`.",
+    "Run `pnpm --filter @wbsaas/services test`, `pnpm --filter @wbsaas/worker test`, `pnpm --filter @wbsaas/core test`, `pnpm --filter @wbsaas/db test`, typechecks, the four demos, `pnpm check`, `pnpm secrets:scan`.",
+    "Run the finish protocol from context.json and update the progress table row for new Task 4. Findings: per-block commit shas, test counts, WU per message measured, anything about 135000 and held_for_quality_assessment."
+  ],
+  "acceptance_criteria": [
+    "A test send through fake Meta writes the intent before the Graph call; a crash after the intent leaves the recipient `unknown`, never resent (tested)",
+    "Marketing send without consent evidence is refused; held_for_quality_assessment stays accepted and is never resent (tested)",
+    "Status updates are idempotent by rank, reject a tenant mismatch in callback data, and 30,000 events stay inside the WU budget with collapsing (tested)",
+    "Two simulated workers claim batches with no duplicate recipient (tested); the moving-window budget never undercounts (property test)",
+    "Fairness: tenant B's 10-message campaign finishes while tenant A's 10,000 continues; kill switch, circuit and 13 minute deadline stop the loop (tested)",
+    "A 500-message worker run uses at most 7.3 WU per message (asserted)",
+    "135000 opens an account-scoped circuit only; the owner role can close it with an audit entry (tested)",
+    "`pnpm check` green in node-saas after the merge"
+  ],
+  "verification": [
+    "pnpm --filter @wbsaas/services test",
+    "pnpm --filter @wbsaas/worker test",
+    "pnpm --filter @wbsaas/core test",
+    "pnpm --filter @wbsaas/db test",
+    "pnpm --filter @wbsaas/testing demo:send",
+    "pnpm --filter @wbsaas/testing demo:status",
+    "pnpm --filter @wbsaas/testing demo:campaign",
+    "pnpm --filter @wbsaas/testing demo:worker",
+    "pnpm check",
+    "pnpm secrets:scan"
+  ],
+  "demo": "demo:send (WU shown), demo:status (report), demo:campaign (1,000-contact dry run, two workers, no duplicates), demo:worker (B finishes while A continues).",
+  "pause_points": [],
+  "status": "pending",
+  "blocked_reason": null,
+  "findings": []
+}

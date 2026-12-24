@@ -1,0 +1,90 @@
+{
+  "scope": "Reduced scope of 9 tasks (rules file section 0, user decision 2026-12-24). TASK-01..TASK-09 in c:\\Dev-Drive\\Whatsapp-Broadcast-\\.agents\\tasks\\node-saas-run\\reduced\\features\\. Overview and decisions: c:\\Dev-Drive\\Whatsapp-Broadcast-\\.agents\\tasks\\node-saas-run\\reduced\\plan.md.",
+  "project_type": "pnpm 12.30.1 + Turborepo TypeScript monorepo, multi-tenant WhatsApp SaaS (outbound only) for AWS ap-south-1 (Lambda, DynamoDB, SQS, Cognito, Amplify Gen 3). Python oracle frozen in legacy-python/.",
+  "language": "TypeScript 7.1.2, ESM, strict, noUncheckedIndexedAccess, exactOptionalPropertyTypes, erasableSyntaxOnly (no enums, no parameter properties), verbatimModuleSyntax, noPropertyAccessFromIndexSignature. Relative imports must end in .ts. Target Node 24 (local Node is v26.13.1; do not use APIs missing in Node 24).",
+  "build_system": "pnpm workspaces: packages/*, apps/*, tools/*, infra, e2e. Shared dev dep versions in the `catalog:` block of pnpm-workspace.yaml (typescript, vitest, @types/node); add new shared versions there. Package names are @wbsaas/<dir>, `exports` point at ./src/index.ts. Never hand-edit pnpm-lock.yaml: run `pnpm install`. Workspace deps are declared as \"@wbsaas/core\": \"workspace:*\" in the package's own package.json (none exist yet; the dependency checker also reads package.json). Turbo tasks: typecheck, test, build.",
+  "test_framework": "Vitest 5.1.2, always single shot (`vitest run`, never watch). Biome 2.6.12 for lint and format (single quotes, semicolons, 2 spaces, width 100, organizeImports on).",
+  "build_command": "pnpm typecheck",
+  "test_command": "pnpm check   (= pnpm lint [biome check . + node tools/repo-checks/src/depRulesCli.ts] && pnpm typecheck && pnpm test). Per package: pnpm --filter @wbsaas/<name> test and typecheck. Also: pnpm secrets:scan, and pnpm audit --audit-level=high when dependencies change (CI runs it).",
+  "verification_instructions": "1) Per-package tests and typecheck for what you touched. 2) pnpm check in the working worktree. 3) pnpm secrets:scan. 4) finish protocol below (merge into node-saas, pnpm install, pnpm check there). Report per rules file section 6: test counts, head sha, decisions that differ from the plan, AWS resources (none unless TASK-09).",
+  "snapshot_or_generated_files": "None checked in. Never commit cdk.out/, .amplify/, .next/, dist/, .env*, .secrets/. Lambda bundles are built to apps/<name>/dist by an esbuild `build` script (added in TASK-07); dist is gitignored.",
+  "environment_constraints": "Windows + PowerShell: use ; not &&, quote paths, no long-running foreground processes (start servers in the background and stop them). Memory pressure on this machine: strictly sequential, one heavy process at a time (one pnpm install, one next build, one vitest run at once), no parallel agents. No Docker, no Java, no DynamoDB Local. Never run an aws command except `aws sts get-caller-identity` and the read-only `aws freetier get-free-tier-usage` / `get-account-plan-state` (--region us-east-1 for the freetier calls); everything else is TASK-09 and needs the user's explicit yes per action. Never push, never touch remote origin, no PR. Never commit .kiro/, .agents/, .secrets/. Never edit c:\\Dev-Drive\\Whatsapp-Broadcast- (main checkout) and never touch .worktrees\\handoff or .worktrees\\whatsapp-outbound. Never print secrets.",
+  "contribution_requirements": "Read c:\\Dev-Drive\\Whatsapp-Broadcast-\\.agents\\tasks\\node-saas-agent-rules.md completely first. Conventional commits, one or more per task, e.g. `feat(security): config, vault, session crypto, log redaction (Task 1)` using the NEW task number (1 to 9). Own only the paths of your task; shared root files (package.json, pnpm-workspace.yaml, turbo.json, tsconfig.base.json) get minimal edits. Every service takes a TenantContext; DynamoDB is only touched through packages/db; never log tokens, phone numbers or message text. New dependency: reason, license check, pnpm audit. Port the Python tests named in the task from legacy-python/tests/ (in-scope main paths only). Re-check Meta docs (developers.facebook.com) before coding Meta-dependent behaviour and report drift. Models: code steps haiku-5.5, planning and review sonnet, never Opus.",
+  "worktree_protocol": {
+    "worktree": "c:\\Dev-Drive\\Whatsapp-Broadcast-\\.worktrees\\node-saas-wave1",
+    "branch": "node-saas-wave1",
+    "integration_worktree": "c:\\Dev-Drive\\Whatsapp-Broadcast-\\.worktrees\\node-saas",
+    "integration_branch": "node-saas",
+    "note": "One working worktree for all 9 tasks (sequential work, no extra pnpm installs). It exists, was clean at 791b5af and node_modules is installed. If the step prompt names another worktree, use that. Relative paths land in the parent workspace: always use absolute paths.",
+    "start_protocol": [
+      "cd (cwd parameter) to the worktree; `git status` must be clean (stop and report if not)",
+      "git merge --ff-only node-saas",
+      "pnpm install"
+    ],
+    "finish_protocol": [
+      "In the worktree: package tests, typecheck, `pnpm check`, `pnpm secrets:scan` (and `pnpm audit --audit-level=high` if dependencies changed) all green",
+      "Commit on node-saas-wave1 (never .agents, .kiro, .secrets)",
+      "In c:\\Dev-Drive\\Whatsapp-Broadcast-\\.worktrees\\node-saas: `git merge --no-ff node-saas-wave1 -m \"merge: node-saas-wave1 (Task <N> <title>)\"`, `pnpm install`, `pnpm check` must be green",
+      "Edit c:\\Dev-Drive\\Whatsapp-Broadcast-\\.agents\\tasks\\node-saas-run\\reduced\\features\\TASK-<NN>.json: status completed and findings (list of strings: commit sha, merge sha, test counts, decisions, Meta drift, anything blocked)",
+      "Update the matching row of the Task status table in c:\\Dev-Drive\\Whatsapp-Broadcast-\\.agents\\tasks\\whatsapp-saas-node-progress.md (status, branch/head, tests)"
+    ]
+  },
+  "feat001_delivered": {
+    "task": "old Task 2 core primitives, part of new Task 1. FEAT file: c:\\Dev-Drive\\Whatsapp-Broadcast-\\.agents\\tasks\\node-saas-run\\task-node-saas-batch1\\features\\FEAT-001.json (status completed).",
+    "branch_and_head": "node-saas-wave1 791b5af, merged --no-ff into node-saas as d66cd7e (verified in git log; node-saas clean at d66cd7e).",
+    "tests": "core: 7 test files, 153 passed, 0 failed; pnpm check green in node-saas (17 turbo tasks); typecheck, demo:classify, biome and secrets:scan green (from FEAT-001 findings; not re-run in the planning step).",
+    "exports_of_packages_core_src_index_ts": "clock (Clock = () => Date, systemClock, createManualClock), ids (base32Crockford, ulid, tenantId 12 Crockford chars, contactKey(pepper, e164) = 'c_' + 22 chars of HMAC-SHA256), metaErrors (META_ERROR_KINDS, MetaErrorClass, classifyMetaError(code, httpStatus?, _subcode?), HELD_FOR_QUALITY_ASSESSMENT, isHeldForQualityAssessment), phone (normalizeE164 and toWaId return Result; codes PHONE_EMPTY, PHONE_NOT_E164, INVALID_COUNTRY_CODE), privacy (mask), rateLimiter (PER_RECIPIENT_MIN_INTERVAL_SECONDS=6, MAX_BACKOFF_SECONDS, SendWindow, DEFAULT_SEND_WINDOW Asia/Kolkata 9-21, TokenBucket, backoffSeconds, createSeededRandom, recipientWaitSeconds(lastOutboundAt, now), resolveTimeZone, inSendWindow, nextWindowStart), result (Ok, Err, Result, ok, err), states (rank accepted<sent<delivered<read, failed terminal, nextMessageStatus, canTransition; both take strings and return null/false for unknown). packageName stays exported.",
+    "decisions_to_respect": [
+      "Daily unique-recipient budget (Python budget_allows, get_daily_budget) is DB-backed: implement in packages/services/src/budget.ts (TASK-04), not core.",
+      "135000 -> PAUSE_ALL + alert in the classifier (Meta docs say it is a request-parameter error). Keep core unchanged; the worker applies it as an ACCOUNT-scoped circuit with a tenant notification the owner can close (plan decision 7).",
+      "131057 -> TRANSIENT retryable deferSeconds 60 (not retried inline; only THROTTLE is retried inside the Meta client). 131063 -> TEMPLATE_DISABLED + alert. 131064 -> PAUSE_ALL + alert. 133016 -> FATAL + alert. 131066 -> DEFER_24H 86400 s.",
+      "held_for_quality_assessment was NOT found in Meta's send-messages, status webhook or error-codes pages on 2026-12-23. It is kept as a constant. TASK-02 and TASK-04 must re-verify it in the Meta docs and record the result; the send path keeps it accepted and never resends.",
+      "Send window helpers take options {timeZone, startHour, endHour}; they use Intl, no tz package."
+    ]
+  },
+  "repo_facts": {
+    "head_seen": "node-saas d66cd7e (clean). Worktrees: main checkout ff40af7, node-saas d66cd7e, node-saas-wave1 791b5af. Remote `fork` exists (https://github.com/AmeyKuradeAK/Whatsapp-Broadcast.git); never push unless told.",
+    "packages": "packages/{core (done), security, db, meta, fake-meta, services, testing, ui}: all except core are skeletons whose src/index.ts exports only `packageName` and which have one src/index.test.ts. New package to create in TASK-06: packages/api-types.",
+    "apps": "apps/{api, events, web, webhook, worker, cli}: skeletons with a placeholder `build` script. apps/cli stays untouched (dropped). Also infra (src/index.ts only; no CDK deps, no bin/lib), e2e (skeleton), tools/repo-checks (depRules.ts, depRulesCli.ts, secretScan.ts and tests), docs/adr (0001..0003), .github/workflows/ci.yml, .githooks/pre-commit (opt-in secret scan), README.md, LICENSE, .nvmrc 24, biome.json, turbo.json, tsconfig.base.json.",
+    "root_scripts": "typecheck, lint, format, test, build, check, deps:check, secrets:scan.",
+    "package_scripts_pattern": "Each package has `typecheck` (tsc -p tsconfig.json) and `test` (vitest run); apps/infra/e2e have a placeholder `build`; core also has `demo:classify` (node scripts/classify-demo.ts).",
+    "ci": ".github/workflows/ci.yml jobs: node (secret scan, typecheck, lint, test, pnpm audit --audit-level=high, frozen lockfile, --ignore-scripts) and legacy-python (pytest -q in legacy-python).",
+    "legacy_python": "legacy-python/app/** and legacy-python/tests/** (619 tests). Test counts per file: states 4, meta_errors 15, phone 6, privacy 4, config 7, env_docs 4, database 20, outbound_payload 23, outbound_send 23, outbound_integration 1, templates 28, contacts 10, optout 13, suppression 9, rate_limiter 17, campaigns 25, campaign_worker 35, status 13, reporting 3, account_events 15, alerts 5, events 16, webhook 14, message_handler 5, flow_handover 18, preflight 22, whatsapp 25, admin_api 17, main 13, cli 12, fake_meta 12. Do not edit legacy-python. Run `cd legacy-python; pytest -q` only to re-read behaviour."
+  },
+  "dependency_rule": {
+    "file": "tools/repo-checks/src/depRules.ts (table ALLOWED, TEST_SUPPORT, TEST_FILE, DYNAMODB_MODULES); run by `pnpm lint`.",
+    "rules": "core imports nothing from the workspace; meta, db, security import only core; services imports core, meta, db, security; fake-meta imports core, meta; testing imports everything; webhook, events, worker, api, cli import core, meta, db, security, services; web imports only ui and api-types; infra imports only core and db; e2e imports core, meta, db, security, services, fake-meta, testing. Only packages/db may import @aws-sdk/client-dynamodb, lib-dynamodb, util-dynamodb, client-dynamodb-streams. Other AWS SDK clients (ssm, sqs) are allowed anywhere.",
+    "test_support_gotcha": "`@wbsaas/testing` and `@wbsaas/fake-meta` may be imported from *.test.ts files and from files under a `test/` or `tests/` or `__tests__/` directory (relative to the package), NOT from `scripts/` demo files, in every package except core, ui, web, repo-checks. Demo scripts that need them live in packages/testing/scripts/ (testing may import everything) with `demo:<name>` scripts in packages/testing/package.json. Run with `node scripts/<file>.ts` (Node strips types).",
+    "relative_imports": "A relative import may not leave its package; import other packages by name.",
+    "adding_an_edge": "Edit ALLOWED deliberately and extend tools/repo-checks/src/depRules.test.ts. Only TASK-06 does this (api-types)."
+  },
+  "key_patterns": "Skeleton: src/index.ts exports `packageName`, src/index.test.ts asserts it; keep that export when adding code. Core style: pure functions, Result type for validation errors (codes, never the input value), injectable Clock. Tests sit next to source (core) or in package test/ directories; both work with vitest. Services take a TenantContext first; every key is built in packages/db from the context, never from caller input. Plan section 4.2 lists every key family; build only the in-scope families (tenant, tenant listing, user, membership, session, account, routes, template, contact, BSUID alias, campaign, recipient, retry queue, ACTIVE, lease, budget buckets and unique markers, dedupe marker, suppression log, notification, audit, unrouted event). Not built: invite, flow, onboarding session, inbound message M#, history chunk.",
+  "test_strategy": "No DynamoDB Local. TASK-01 probes `dynalite` (conditional writes, update expressions, TransactWriteItems, ReturnConsumedCapacity) and falls back to an in-memory adapter if anything is missing or `pnpm audit` flags it. Service tests use createTestDdb() from @wbsaas/testing (isolated table per test file). A few real-AWS tests against `wbsaas-test` (ap-south-1, 3 RCU / 3 WCU) are written but skipped unless WBSAAS_REAL_AWS_TESTS=1; the table is created only in TASK-09 with the user's yes.",
+  "libraries_decided": "zod (config, entities, schemas, api-types), hono (API, MIT), aws-jwt-verify (Cognito ID token verification), @aws-sdk/lib-dynamodb and client-dynamodb (db only), @aws-sdk/client-ssm (security SSM reader), @aws-sdk/client-sqs (webhook), aws-cdk-lib + constructs + aws-cdk CLI (infra devDependencies), esbuild (Lambda bundles), Next.js (dashboard; check the current major with the aws-amplify skill), Tailwind v4, Radix primitives (shadcn pattern), react-hook-form + zod, vitest + jsdom + @testing-library/react + axe-core for web tests. Each new dependency needs a reason, a license check and `pnpm audit --audit-level=high`. No Playwright, no i18n library, no Powertools.",
+  "aws_rules_summary": "ap-south-1 only; every created name starts with wbsaas-; tags project=wbsaas, app=wbsaas, env=pilot, owner=ameyk, managed-by=cdk; never list or describe resources we did not create; no aws configure/login; pass --region per command; CDK qualifier wbsaas, toolkit stack wbsaas-cdk-toolkit, no fromLookup, deploy by explicit stack name after a cdk diff that only names wbsaas* things; no wildcard IAM on app roles; no customer-managed KMS; USD 1.50 per month cap: no SES, NAT, VPC, API Gateway, CloudFront, Secrets Manager, CloudWatch alarms, DynamoDB Streams or auto scaling or GSIs or PITR; log retention 7 days; table wbsaas-pilot-main provisioned 22/22 Standard class; test table wbsaas-test 3/3.",
+  "secrets_file": "c:\\Dev-Drive\\Whatsapp-Broadcast-\\.secrets\\meta.env lives in the MAIN checkout (not in any worktree) and holds META_APP_ID, META_APP_SECRET, META_WEBHOOK_VERIFY_TOKEN, META_ES_CONFIG_ID (unused: Embedded Signup is not built), OPS_ALERT_WEBHOOK_URL (optional). The owner fills it; agents never print it, never edit it, never copy it into a worktree, and read it only through infra/scripts/put-params.ts in TASK-09 after the user's yes.",
+  "ssm_parameters": "SecureString: /wbsaas/pilot/meta/app-id, /wbsaas/pilot/meta/app-secret, /wbsaas/pilot/meta/verify-token, /wbsaas/pilot/vault/master-v1 (32 random bytes base64), /wbsaas/pilot/proxy/shared-secret, /wbsaas/pilot/ops/alert-webhook (optional). String: /wbsaas/pilot/ops/outbound-enabled ('false' at first). No es-config-id (Embedded Signup is not built). Values are entered by the owner and never printed.",
+  "dropped_do_not_build": [
+    "Embedded Signup v5 and Coexistence (old 20), code exchange, register, smb_app_data, history, smb_app_state_sync, smb_message_echoes",
+    "Inbound flow engine, auto-reply, handover, any AI (most of old 16)",
+    "Team and invites, notification centre, settings, tenant export and delete screens (old 25)",
+    "Platform admin screens (old 26), Hindi and themes (old 27), e2e/a11y/load (old 29), watchdog and runbooks (old 30)",
+    "Operator CLI (old 31), parity run and ADR set (old 33), internal go-live (old 35), cutover (old 36)",
+    "Preflight service, template webhook events, account-event webhook handlers, image-header upload, ABAC stack"
+  ],
+  "relevant_files": [
+    "c:\\Dev-Drive\\Whatsapp-Broadcast-\\.agents\\tasks\\node-saas-agent-rules.md",
+    "c:\\Dev-Drive\\Whatsapp-Broadcast-\\.agents\\tasks\\node-saas-run\\reduced\\plan.md",
+    "c:\\Dev-Drive\\Whatsapp-Broadcast-\\.agents\\tasks\\whatsapp-saas-node-plan.md",
+    "c:\\Dev-Drive\\Whatsapp-Broadcast-\\.agents\\tasks\\whatsapp-saas-node-progress.md",
+    "c:\\Dev-Drive\\Whatsapp-Broadcast-\\.agents\\tasks\\meta-setup-checklist.md",
+    "tools/repo-checks/src/depRules.ts",
+    "packages/core/src/index.ts",
+    "pnpm-workspace.yaml",
+    "package.json",
+    "tsconfig.base.json",
+    "biome.json",
+    ".github/workflows/ci.yml"
+  ],
+  "plan_sections_to_read_when_needed": "Plan file c:\\Dev-Drive\\Whatsapp-Broadcast-\\.agents\\tasks\\whatsapp-saas-node-plan.md: 3.2 monorepo (lines 134-162), 3.3 what runs where (163-177), 3.5 webhook (289-298), 3.6 worker (299-305), 3.7 auth and session (306-312), 4.1-4.3 data model (326-399), 5.1 module mapping (459-492), 5.2 tests (494-516), 6.1 roles (520-523), 6.4 token vault (561-569), 6.6 consent (586-588), 7.1-7.3 dashboard (599-635), 7.4-7.6 design brief and anti-slop (636-655), 9.4 leak tests (738-748), 11 tasks (804-1084), 14.1 skills (1184-1201). Do not follow Embedded Signup, Coexistence, flow, Hindi or platform-admin parts."
+}
